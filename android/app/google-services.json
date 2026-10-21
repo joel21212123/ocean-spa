@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "589842799272",
+    "project_id": "ocean-beauty-spa-dev",
+    "storage_bucket": "ocean-beauty-spa-dev.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:589842799272:android:18c6ef0cc27d69b2a8009d",
+        "android_client_info": {
+          "package_name": "com.oceanbeautyspa.ocean_spa"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBQkWZSvFXWtiFzrEDOCIT_96Il0fNbW5Q"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,0 +1,16 @@
+# Configura la pantalla nativa que aparece mientras inicia Flutter.
+flutter_native_splash:
+  android: true
+  ios: true
+  web: false
+
+  color: "#2B1029"
+  color_dark: "#2B1029"
+  image: assets/images/ocean_splash_native.png
+  image_dark: assets/images/ocean_splash_native.png
+
+  android_12:
+    color: "#2B1029"
+    color_dark: "#2B1029"
+    image: assets/images/ocean_splash_native.png
+    image_dark: assets/images/ocean_splash_native.png
