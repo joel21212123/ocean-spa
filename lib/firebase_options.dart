@@ -17,19 +17,13 @@ import 'package:flutter/foundation.dart'
 class DefaultFirebaseOptions {
   static FirebaseOptions get currentPlatform {
     if (kIsWeb) {
-      throw UnsupportedError(
-        'DefaultFirebaseOptions have not been configured for web - '
-        'you can reconfigure this by running the FlutterFire CLI again.',
-      );
+      return web;
     }
     switch (defaultTargetPlatform) {
       case TargetPlatform.android:
         return android;
       case TargetPlatform.iOS:
-        throw UnsupportedError(
-          'DefaultFirebaseOptions have not been configured for ios - '
-          'you can reconfigure this by running the FlutterFire CLI again.',
-        );
+        return ios;
       case TargetPlatform.macOS:
         throw UnsupportedError(
           'DefaultFirebaseOptions have not been configured for macos - '
@@ -58,5 +52,23 @@ class DefaultFirebaseOptions {
     messagingSenderId: '589842799272',
     projectId: 'ocean-beauty-spa-dev',
     storageBucket: 'ocean-beauty-spa-dev.firebasestorage.app',
+  );
+  static const FirebaseOptions web = FirebaseOptions(
+    apiKey: 'AIzaSyDHW8sigqr8cuA4LjmLuQhZMRqb_tAm6CA',
+    appId: '1:589842799272:web:a84133937f3289bea8009d',
+    messagingSenderId: '589842799272',
+    projectId: 'ocean-beauty-spa-dev',
+    authDomain: 'ocean-beauty-spa-dev.firebaseapp.com',
+    storageBucket: 'ocean-beauty-spa-dev.firebasestorage.app',
+    measurementId: 'G-HYLLY7TKRB',
+  );
+
+  static const FirebaseOptions ios = FirebaseOptions(
+    apiKey: 'AIzaSyA72pnF-S-kSwTJ0CcFvB1bMnqWFa1JDTM',
+    appId: '1:589842799272:ios:0424ce35dc49b5d5a8009d',
+    messagingSenderId: '589842799272',
+    projectId: 'ocean-beauty-spa-dev',
+    storageBucket: 'ocean-beauty-spa-dev.firebasestorage.app',
+    iosBundleId: 'com.cristopherjoel.oceanspa',
   );
 }
