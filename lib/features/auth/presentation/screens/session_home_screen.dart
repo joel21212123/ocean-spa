@@ -82,18 +82,34 @@ class _SessionHomeScreenState extends ConsumerState<SessionHomeScreen> {
     });
   }
 
-  Widget _scrollPage(String key, Widget child) => Align(
-    alignment: Alignment.topCenter,
-    child: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 760),
-      child: SingleChildScrollView(
-        key: PageStorageKey(key),
-        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
-        child: child,
-      ),
-    ),
-  );
+  Widget _scrollPage(String key, Widget child) {
+    final catalogPage = key == 'explore' || key == 'favorites';
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final horizontal = constraints.maxWidth >= 1000
+            ? 40.0
+            : constraints.maxWidth >= 600
+            ? 28.0
+            : 20.0;
+
+        return Align(
+          alignment: Alignment.topCenter,
+          child: SizedBox(
+            width: catalogPage
+                ? constraints.maxWidth
+                : constraints.maxWidth.clamp(0.0, 760.0).toDouble(),
+            child: SingleChildScrollView(
+              key: PageStorageKey(key),
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: EdgeInsets.fromLTRB(horizontal, 12, horizontal, 28),
+              child: child,
+            ),
+          ),
+        );
+      },
+    );
+  }
 
   Widget _account() {
     final user = FirebaseAuth.instance.currentUser;

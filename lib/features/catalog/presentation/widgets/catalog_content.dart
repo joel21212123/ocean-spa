@@ -1,3 +1,5 @@
+import '../../../../core/widgets/ocean_horizontal_strip.dart';
+
 // Presenta el catálogo, sus filtros y los favoritos de la cuenta.
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -218,8 +220,7 @@ class _CatalogContentState extends ConsumerState<CatalogContent> {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
+                OceanHorizontalStrip(
                   child: Row(
                     children: [
                       _categoryChip(
@@ -288,14 +289,35 @@ class _CatalogContentState extends ConsumerState<CatalogContent> {
                     const SizedBox(height: 14),
                     LayoutBuilder(
                       builder: (context, box) {
+                        if (box.maxWidth >= 600) {
+                          const gap = 20.0;
+                          final columns = ((box.maxWidth + gap) / 260).floor();
+                          final cardWidth =
+                              (box.maxWidth - gap * (columns - 1)) / columns;
+
+                          return Wrap(
+                            spacing: gap,
+                            runSpacing: 24,
+                            children: [
+                              for (final item in groups[category]!)
+                                SizedBox(
+                                  width: cardWidth,
+                                  child: _ServiceCard(
+                                    item: item,
+                                    onTap: () => _openService(item),
+                                  ),
+                                ),
+                            ],
+                          );
+                        }
+
                         final width = (box.maxWidth * .46)
                             .clamp(135.0, 240.0)
                             .toDouble();
-                        return SingleChildScrollView(
+                        return OceanHorizontalStrip(
                           key: PageStorageKey(
                             'catalog-${widget.favoritesOnly}-$category',
                           ),
-                          scrollDirection: Axis.horizontal,
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [

@@ -287,42 +287,52 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen> {
                   );
                 }
                 final rows = snapshot.data ?? [];
-                return ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-                  children: [
-                    const Text('Tus visitas a Ocean · Horario de Perú'),
-                    const SizedBox(height: 16),
-                    if (rows.isEmpty)
-                      const Padding(
-                        padding: EdgeInsets.all(24),
-                        child: Text('No hay citas en esta pagina.'),
-                      ),
-                    for (final row in rows.take(20)) _card(row),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                return Align(
+                  alignment: Alignment.topCenter,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 900),
+                    child: ListView(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
                       children: [
-                        TextButton(
-                          onPressed: _busy || _page == 0
-                              ? null
-                              : () {
-                                  _page--;
-                                  _reload();
-                                },
-                          child: const Text('Anterior'),
+                        Text(
+                          widget.admin
+                              ? 'Citas del spa · Horario de Perú'
+                              : 'Tus visitas a Ocean · Horario de Perú',
                         ),
-                        Text('Pagina ${_page + 1}'),
-                        TextButton(
-                          onPressed: _busy || rows.length <= 20
-                              ? null
-                              : () {
-                                  _page++;
-                                  _reload();
-                                },
-                          child: const Text('Siguiente'),
+                        const SizedBox(height: 16),
+                        if (rows.isEmpty)
+                          const Padding(
+                            padding: EdgeInsets.all(24),
+                            child: Text('No hay citas en esta pagina.'),
+                          ),
+                        for (final row in rows.take(20)) _card(row),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            TextButton(
+                              onPressed: _busy || _page == 0
+                                  ? null
+                                  : () {
+                                      _page--;
+                                      _reload();
+                                    },
+                              child: const Text('Anterior'),
+                            ),
+                            Text('Pagina ${_page + 1}'),
+                            TextButton(
+                              onPressed: _busy || rows.length <= 20
+                                  ? null
+                                  : () {
+                                      _page++;
+                                      _reload();
+                                    },
+                              child: const Text('Siguiente'),
+                            ),
+                          ],
                         ),
                       ],
                     ),
-                  ],
+                  ),
                 );
               },
             ),

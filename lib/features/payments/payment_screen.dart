@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -12,11 +13,15 @@ String paymentMoney(dynamic cents) => cents == null
     ? 'Por cotizar'
     : 'S/ ${((cents as num) / 100).toStringAsFixed(2)}';
 String paymentLabel(Map<String, dynamic> p) {
-  if (p['disputed'] == true) return 'Pago en revision · Consulta con el spa';
+  if (p['disputed'] == true) {
+    return 'Pago en revision · Consulta con el spa';
+  }
   if (p['paid'] == true) {
     return p['provider'] == 'local' ? 'Pagado en el local' : 'Pagado online';
   }
-  if (p['paymentStatus'] == 'refunded') return 'Pago devuelto';
+  if (p['paymentStatus'] == 'refunded') {
+    return 'Pago devuelto';
+  }
   if (p['paymentStatus'] == 'partially_refunded') {
     return 'Devolucion parcial · Consulta con el spa';
   }
@@ -59,7 +64,7 @@ class _PaymentChoiceState extends State<PaymentChoice> {
       const Padding(
         padding: EdgeInsets.symmetric(horizontal: 24),
         child: Text(
-          'Elige como quieres pagar tu visita. Desliza para ver las opciones.',
+          'Elige cómo quieres pagar tu visita. Desliza o pulsa una opción.',
         ),
       ),
       const SizedBox(height: 24),
@@ -126,22 +131,30 @@ class _PaymentChoiceState extends State<PaymentChoice> {
         ),
       ),
       const SizedBox(height: 16),
-      Row(
-        mainAxisAlignment: MainAxisAlignment.center,
+      Wrap(
+        alignment: WrapAlignment.center,
+        runSpacing: 8,
         children: List.generate(
           2,
-          (i) => IconButton(
-            tooltip: i == 0 ? 'Pagar en el local' : 'Pagar ahora',
-            onPressed: () => _pages.animateToPage(
-              i,
-              duration: const Duration(milliseconds: 250),
-              curve: Curves.easeOut,
-            ),
-            icon: Icon(
-              _index == i
-                  ? Icons.radio_button_checked
-                  : Icons.radio_button_unchecked,
-              size: 18,
+          (i) => Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: ChoiceChip(
+              label: Text(i == 0 ? 'En el local' : 'Pagar ahora'),
+              selected: _index == i,
+              onSelected: (_) {
+                if (!_pages.hasClients) {
+                  return;
+                }
+                if (MediaQuery.of(context).disableAnimations) {
+                  _pages.jumpToPage(i);
+                } else {
+                  _pages.animateToPage(
+                    i,
+                    duration: const Duration(milliseconds: 250),
+                    curve: Curves.easeOut,
+                  );
+                }
+              },
             ),
           ),
         ),
@@ -172,6 +185,7 @@ class _PaymentScreenState extends State<PaymentScreen>
   Map<String, dynamic> _status = {};
   String? _error;
   String? _session;
+  Uri? _checkoutUri;
   bool _busy = false;
   @override
   void initState() {
@@ -233,7 +247,9 @@ class _PaymentScreenState extends State<PaymentScreen>
   }
 
   Future<void> _refresh() async {
-    if (_busy) return;
+    if (_busy) {
+      return;
+    }
     setState(() {
       _busy = true;
       _error = null;
@@ -261,12 +277,16 @@ class _PaymentScreenState extends State<PaymentScreen>
         );
       }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() => _busy = false);
+      }
     }
   }
 
   Future<void> _open() async {
-    if (_busy) return;
+    if (_busy) {
+      return;
+    }
     setState(() {
       _busy = true;
       _error = null;
@@ -286,6 +306,13 @@ class _PaymentScreenState extends State<PaymentScreen>
         throw StateError('Direccion de pago invalida.');
       }
       _session = uri.fragment;
+      if (kIsWeb) {
+        // Una segunda pulsacion abre la pestaña directamente desde el gesto.
+        if (mounted) {
+          setState(() => _checkoutUri = uri);
+        }
+        return;
+      }
       if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
         throw StateError(
           'No se pudo abrir el navegador. Intentalo nuevamente.',
@@ -298,7 +325,38 @@ class _PaymentScreenState extends State<PaymentScreen>
         );
       }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() => _busy = false);
+      }
+    }
+  }
+
+  Future<void> _launchPreparedCheckout() async {
+    final uri = _checkoutUri;
+    if (uri == null ||
+        _busy ||
+        FirebaseAuth.instance.currentUser?.uid != _uid) {
+      return;
+    }
+    // No esperar solicitudes HTTP antes de abrir: Safari puede bloquearlas.
+    try {
+      final opened = await launchUrl(
+        uri,
+        mode: LaunchMode.platformDefault,
+        webOnlyWindowName: '_blank',
+      );
+      if (!opened && mounted) {
+        setState(
+          () =>
+              _error = 'Permite abrir la pestaña de pago e inténtalo de nuevo.',
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => _error = 'No se pudo abrir el pago. Consulta el resultado antes de reintentar.',
+        );
+      }
     }
   }
 
@@ -387,10 +445,16 @@ class _PaymentScreenState extends State<PaymentScreen>
                 ].contains(_status['paymentStatus'])) ...[
               const SizedBox(height: 16),
               FilledButton.icon(
-                onPressed: _busy ? null : _open,
+                onPressed: _busy
+                    ? null
+                    : kIsWeb && _checkoutUri != null
+                    ? _launchPreparedCheckout
+                    : _open,
                 icon: const Icon(Icons.open_in_new),
                 label: Text(
-                  _status['locked'] == true
+                  kIsWeb && _checkoutUri != null
+                      ? 'Abrir pago en otra pestaña'
+                      : _status['locked'] == true
                       ? 'Consultar intento en Culqi'
                       : 'Continuar a Culqi',
                 ),
@@ -399,6 +463,12 @@ class _PaymentScreenState extends State<PaymentScreen>
               const Text(
                 'Tu horario ya esta reservado. El cobro solo se realiza al completar el formulario de Culqi. Si no pagas online, puedes pagar en el local cuando no haya un cobro en proceso.',
                 style: TextStyle(height: 1.5),
+              ),
+            ],
+            if (kIsWeb && _checkoutUri != null) ...[
+              const SizedBox(height: 12),
+              const Text(
+                'Al terminar, vuelve a esta pestaña y pulsa Consultar resultado. Abrir la página no confirma un cobro.',
               ),
             ],
             const SizedBox(height: 20),
