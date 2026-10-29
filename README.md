@@ -1,7 +1,9 @@
-﻿# Ocean Beauty & Spa
+# Ocean Beauty & Spa
 
-Aplicación móvil desarrollada con Flutter para consultar servicios,
+Aplicación desarrollada con Flutter para consultar servicios,
 gestionar reservas y administrar las operaciones de un spa.
+Cuenta con versiones para Android, iOS y web, con una interfaz
+adaptable a celulares y computadoras.
 
 Proyecto independiente en desarrollo como propuesta comercial y
 demostración de portafolio. No constituye una aplicación oficial
@@ -13,10 +15,13 @@ del negocio ni implica un acuerdo comercial vigente.
 - Catálogo de servicios con categorías, búsqueda y favoritos.
 - Fotografías con carrusel manual y vista ampliada.
 - Selección de especialista, fecha y horario según disponibilidad.
+- Disponibilidad según duración del servicio, horarios y bloqueos.
 - Perfil del cliente, resumen de reserva y consulta de citas.
+- Historial de citas y cancelación según las condiciones disponibles.
 - Ubicación del local y acceso a indicaciones de Google Maps.
 - Flujo de reserva con pago en el local.
 - Integración de pago online en desarrollo.
+- Navegación web adaptada a dispositivos móviles y computadoras.
 
 ## Administración
 
@@ -24,7 +29,9 @@ del negocio ni implica un acuerdo comercial vigente.
 - Publicación y ocultación de servicios.
 - Gestión de fotografías.
 - Asignación de especialistas y gestión de horarios.
-- Gestión de citas y datos del local.
+- Gestión de bloqueos de disponibilidad.
+- Consulta y gestión de citas e historial.
+- Gestión de los datos y la ubicación del local.
 
 ## Tecnologías
 
@@ -32,10 +39,52 @@ del negocio ni implica un acuerdo comercial vigente.
 - Riverpod: gestión de estado.
 - GoRouter: navegación.
 - Firebase Authentication: autenticación.
+- Firebase Hosting: publicación de la versión web.
 - Supabase PostgreSQL y Storage: datos y fotografías.
 - NestJS: API.
 - Render: alojamiento de la API.
 - Culqi: integración de pagos online en preparación.
+
+## Versión web de prueba
+
+https://ocean-beauty-spa-dev.web.app
+
+La versión web permite realizar pruebas desde el navegador.
+Las versiones nativas de Android e iOS requieren su propia
+compilación e instalación.
+
+## Estado de las pruebas
+
+Avance registrado al 29 de octubre de 2026:
+
+- Pruebas funcionales reportadas en Android y en un iPhone 17 Pro Max.
+- Pruebas de navegación web en celular y computadora.
+- Verificación funcional de fotografías y carrusel manual.
+- Verificación de horarios y bloqueos de especialistas.
+- Pruebas de reserva con pago en el local, consulta y cancelación.
+- Consulta del historial de citas desde administración.
+- Compilación de la API completada.
+- API: 30 pruebas automatizadas aprobadas en 3 suites.
+
+Estos resultados corresponden a las pruebas realizadas y no
+garantizan el funcionamiento en todos los dispositivos ni sustituyen
+las pruebas completas de extremo a extremo.
+
+## Seguridad
+
+Se revisaron y ajustaron aspectos concretos relacionados con:
+
+- Permisos de consulta de bloqueos de agenda.
+- Políticas de administración de fotografías en Storage.
+- Permisos de ejecución del flujo de reservas.
+- Validación del modo de pago de prueba o producción.
+
+Los scripts de estas correcciones se encuentran en el repositorio
+de la API, dentro de sql/seguridad_20261029.
+
+Esta revisión tiene un alcance limitado y no constituye una
+certificación de seguridad. Continúan pendientes pruebas adicionales
+de autorización, concurrencia y pagos de extremo a extremo.
 
 ## Estado de los pagos
 
@@ -46,8 +95,11 @@ Un despliegue correcto o un análisis estático sin errores no
 equivalen a una validación de cobros reales. Los pagos de prueba
 deben distinguirse de los pagos reales.
 
-La última actualización del flujo de pagos tiene pendiente
-su prueba funcional en el dispositivo.
+El flujo de reserva con pago en el local fue probado.
+La integración de pagos online todavía tiene pendiente su
+validación funcional completa.
+
+Una reserva confirmada no implica que el servicio ya esté pagado.
 
 ## Repositorios
 
