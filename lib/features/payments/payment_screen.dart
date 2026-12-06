@@ -7,7 +7,10 @@ import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../../core/network/api_config.dart';
+import '../../core/network/api_config.dart';
+
+// La compilación de presentación nunca inicia cobros electrónicos.
+const oceanDemo = bool.fromEnvironment('OCEAN_DEMO', defaultValue: false);
 
 String paymentMoney(dynamic cents) => cents == null
     ? 'Por cotizar'
@@ -72,7 +75,7 @@ class _PaymentChoiceState extends State<PaymentChoice> {
         height: 300,
         child: PageView.builder(
           controller: _pages,
-          itemCount: 2,
+          itemCount: oceanDemo ? 1 : 2,
           onPageChanged: (v) => setState(() => _index = v),
           itemBuilder: (context, i) => Semantics(
             selected: _index == i,
@@ -135,7 +138,7 @@ class _PaymentChoiceState extends State<PaymentChoice> {
         alignment: WrapAlignment.center,
         runSpacing: 8,
         children: List.generate(
-          2,
+          oceanDemo ? 1 : 2,
           (i) => Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4),
             child: ChoiceChip(
@@ -162,7 +165,7 @@ class _PaymentChoiceState extends State<PaymentChoice> {
       Padding(
         padding: const EdgeInsets.all(24),
         child: FilledButton(
-          onPressed: () => widget.onSelected(_index == 1),
+          onPressed: () => widget.onSelected(!oceanDemo && _index == 1),
           child: const Text('Revisar mi reserva'),
         ),
       ),
@@ -213,6 +216,9 @@ class _PaymentScreenState extends State<PaymentScreen>
     bool post = false,
     Map<String, dynamic>? body,
   }) async {
+    if (oceanDemo && post && path.endsWith('/checkout')) {
+      throw StateError('El pago online está desactivado en la demo.');
+    }
     final user = FirebaseAuth.instance.currentUser;
     if (user == null || user.uid != _uid) {
       throw StateError('Tu sesion cambio. Vuelve a iniciar sesion.');
@@ -284,7 +290,7 @@ class _PaymentScreenState extends State<PaymentScreen>
   }
 
   Future<void> _open() async {
-    if (_busy) {
+    if (oceanDemo || _busy) {
       return;
     }
     setState(() {
@@ -333,7 +339,7 @@ class _PaymentScreenState extends State<PaymentScreen>
 
   Future<void> _launchPreparedCheckout() async {
     final uri = _checkoutUri;
-    if (uri == null ||
+    if (oceanDemo || uri == null ||
         _busy ||
         FirebaseAuth.instance.currentUser?.uid != _uid) {
       return;
@@ -436,7 +442,12 @@ class _PaymentScreenState extends State<PaymentScreen>
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
               ),
-            if (!paid &&
+            if (oceanDemo)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 12),
+                child: Text('Demostración: el pago online está desactivado. No se realizan cargos.'),
+              ),
+            if (!oceanDemo && !paid &&
                 s != null &&
                 s['status'] == 'confirmed' &&
                 ![
