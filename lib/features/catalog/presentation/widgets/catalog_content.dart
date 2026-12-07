@@ -1,8 +1,7 @@
-import '../../../../core/widgets/ocean_horizontal_strip.dart';
-
 // Presenta el catálogo, sus filtros y los favoritos de la cuenta.
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import '../../../../core/layout/ocean_web_layout.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/catalog_service.dart';
@@ -28,6 +27,18 @@ class CatalogContent extends ConsumerStatefulWidget {
 class _CatalogContentState extends ConsumerState<CatalogContent> {
   String _query = '';
   String? _category;
+  final _search = TextEditingController();
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  void _clearFilters() {
+    _search.clear();
+    setState(() { _query = ''; _category = null; });
+  }
   String _normalize(String value) {
     var text = value.toLowerCase().trim();
     const replacements = {
@@ -83,67 +94,69 @@ class _CatalogContentState extends ConsumerState<CatalogContent> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: 8),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    widget.favoritesOnly
-                        ? 'GUARDADO PARA TI'
-                        : 'TU MOMENTO OCEAN',
-                    style: const TextStyle(
-                      fontSize: 10,
-                      letterSpacing: 2,
-                      fontWeight: FontWeight.w700,
-                      color: _accent,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    widget.favoritesOnly
-                        ? 'Tus favoritos'
-                        : '¿Qué te apetece hoy?',
-                    style: const TextStyle(
-                      fontSize: 27,
-                      height: 1.15,
-                      letterSpacing: -.8,
-                      fontWeight: FontWeight.w600,
-                      color: _ink,
-                    ),
-                  ),
-                ],
+        Container(
+            padding: const EdgeInsets.fromLTRB(24, 24, 16, 24),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xFFF3DFE9), Color(0xFFFFF6EF)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
               ),
+              borderRadius: BorderRadius.circular(26),
             ),
-            IconButton(
-              tooltip: 'Actualizar catálogo',
-              onPressed: catalog.isLoading
-                  ? null
-                  : () {
-                      ref.invalidate(catalogProvider);
-                      if (userId != null) {
-                        ref.invalidate(favoritesProvider(userId));
-                      }
-                    },
-              icon: const Icon(Icons.refresh_rounded, color: _accent),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        widget.favoritesOnly ? 'GUARDADO PARA TI' : 'TU MOMENTO OCEAN',
+                        style: const TextStyle(color: _accent, fontSize: 11,
+                          letterSpacing: 1.5, fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        widget.favoritesOnly ? 'Tus favoritos' : 'Encuentra tu servicio ideal',
+                        style: const TextStyle(color: _ink, fontFamily: 'serif',
+                          fontSize: 30, height: 1.15, fontWeight: FontWeight.w600),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        widget.favoritesOnly
+                          ? 'Vuelve a elegir el cuidado que guardaste.'
+                          : 'Busca un servicio, elige un especialista y reserva tu horario.',
+                        style: const TextStyle(color: _muted, height: 1.5),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton.filledTonal(
+                  tooltip: 'Actualizar catálogo',
+                  onPressed: catalog.isLoading ? null : () {
+                    ref.invalidate(catalogProvider);
+                    if (userId != null) {
+                      ref.invalidate(favoritesProvider(userId));
+                    }
+                  },
+                  icon: const Icon(Icons.refresh_rounded),
+                ),
+              ],
             ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        Text(
-          widget.favoritesOnly
-              ? 'Ese cuidado que quieres volver a elegir.'
-              : 'Descubre un cuidado a tu medida.',
-          style: const TextStyle(color: _muted, height: 1.5),
-        ),
+          ),
         const SizedBox(height: 20),
         TextField(
+          controller: _search,
           onChanged: (value) => setState(() => _query = value),
           decoration: InputDecoration(
-            hintText: 'Buscar un servicio',
+            hintText: 'Buscar por nombre o categoría',
             prefixIcon: const Icon(Icons.search_rounded),
+            suffixIcon: _query.isEmpty ? null : IconButton(
+              tooltip: 'Limpiar búsqueda',
+              onPressed: () { _search.clear(); setState(() => _query = ''); },
+              icon: const Icon(Icons.close_rounded),
+            ),
             filled: true,
             fillColor: Colors.white,
             contentPadding: const EdgeInsets.symmetric(
@@ -220,9 +233,10 @@ class _CatalogContentState extends ConsumerState<CatalogContent> {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                OceanHorizontalStrip(
-                  child: Row(
-                    children: [
+                LayoutBuilder(
+                  builder: (context, box) {
+                    final chips = <Widget>[
+
                       _categoryChip(
                         'Todo',
                         Icons.apps_rounded,
@@ -240,9 +254,25 @@ class _CatalogContentState extends ConsumerState<CatalogContent> {
                                 : category,
                           ),
                         ),
-                    ],
-                  ),
+
+                    ];
+                    return Wrap(spacing: 0, runSpacing: 8, children: chips);
+                  },
                 ),
+                if (!widget.favoritesOnly || (!favorites.isLoading && !favorites.hasError))
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Row(
+                      children: [
+                        Expanded(child: Text(
+                          '${groups.values.fold<int>(0, (count, list) => count + list.length)} servicios encontrados',
+                          style: const TextStyle(color: _muted, fontWeight: FontWeight.w500),
+                        )),
+                        if (_query.isNotEmpty || selected != null)
+                          TextButton(onPressed: _clearFilters, child: const Text('Limpiar filtros')),
+                      ],
+                    ),
+                  ),
                 const SizedBox(height: 24),
                 if (widget.favoritesOnly && favorites.isLoading)
                   const Padding(
@@ -289,51 +319,22 @@ class _CatalogContentState extends ConsumerState<CatalogContent> {
                     const SizedBox(height: 14),
                     LayoutBuilder(
                       builder: (context, box) {
-                        if (box.maxWidth >= 600) {
-                          const gap = 20.0;
-                          final columns = ((box.maxWidth + gap) / 260).floor();
-                          final cardWidth =
-                              (box.maxWidth - gap * (columns - 1)) / columns;
-
-                          return Wrap(
-                            spacing: gap,
-                            runSpacing: 24,
-                            children: [
-                              for (final item in groups[category]!)
-                                SizedBox(
-                                  width: cardWidth,
-                                  child: _ServiceCard(
-                                    item: item,
-                                    onTap: () => _openService(item),
-                                  ),
+                        final gap = OceanWebLayout.catalogGap(box.maxWidth);
+                        final columns = OceanWebLayout.catalogColumns(box.maxWidth);
+                        final cardWidth = (box.maxWidth - gap * (columns - 1)) / columns;
+                        return Wrap(
+                          spacing: gap,
+                          runSpacing: 20,
+                          children: [
+                            for (final item in groups[category]!)
+                              SizedBox(
+                                width: cardWidth,
+                                child: _ServiceCard(
+                                  item: item,
+                                  onTap: () => _openService(item),
                                 ),
-                            ],
-                          );
-                        }
-
-                        final width = (box.maxWidth * .46)
-                            .clamp(135.0, 240.0)
-                            .toDouble();
-                        return OceanHorizontalStrip(
-                          key: PageStorageKey(
-                            'catalog-${widget.favoritesOnly}-$category',
-                          ),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              for (final item in groups[category]!)
-                                Padding(
-                                  padding: const EdgeInsets.only(right: 14),
-                                  child: SizedBox(
-                                    width: width,
-                                    child: _ServiceCard(
-                                      item: item,
-                                      onTap: () => _openService(item),
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
+                              ),
+                          ],
                         );
                       },
                     ),
@@ -379,11 +380,18 @@ class _ServiceCard extends StatelessWidget {
   final VoidCallback onTap;
   @override
   Widget build(BuildContext context) => Material(
-    color: Colors.transparent,
+    color: Colors.white,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(22),
+      side: const BorderSide(color: Color(0xFFE9DEE6)),
+    ),
+    clipBehavior: Clip.antiAlias,
     child: InkWell(
       borderRadius: BorderRadius.circular(22),
       onTap: onTap,
-      child: Column(
+      child: Padding(
+        padding: const EdgeInsets.all(10),
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Stack(
@@ -412,20 +420,29 @@ class _ServiceCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 5),
-          Text(
-            item.durationLabel,
-            style: const TextStyle(fontSize: 12, color: _muted),
-          ),
+          Row(children: [
+            const Icon(Icons.schedule_rounded, size: 13, color: _accent),
+            const SizedBox(width: 4),
+            Expanded(child: Text(item.durationLabel, style: const TextStyle(fontSize: 12, color: _muted))),
+          ]),
           const SizedBox(height: 6),
           Text(
             item.priceLabel,
             style: const TextStyle(
-              fontSize: 14,
+              fontSize: 16,
               fontWeight: FontWeight.w700,
               color: _ink,
             ),
           ),
+          const SizedBox(height: 12),
+            const Divider(height: 1),
+            const SizedBox(height: 10),
+          const Row(children: [
+            Expanded(child: Text('Ver horarios', style: TextStyle(color: _accent, fontWeight: FontWeight.w700, fontSize: 12))),
+            Icon(Icons.arrow_forward_rounded, color: _accent, size: 16),
+          ]),
         ],
+        ),
       ),
     ),
   );
@@ -520,23 +537,8 @@ class _ServiceScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return Scaffold(
-      backgroundColor: _canvas,
-      appBar: AppBar(
-        backgroundColor: _canvas,
-        title: Text(item.category),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: _FavoriteButton(serviceId: item.id),
-          ),
-        ],
-      ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
-        children: [
-          ServiceGallery(key: ValueKey('gallery-${item.id}'), item: item),
-          const SizedBox(height: 26),
+    final gallery = ServiceGallery(key: ValueKey('gallery-${item.id}'), item: item);
+    final details = <Widget>[
           Text(
             item.category.toUpperCase(),
             style: const TextStyle(
@@ -586,7 +588,8 @@ class _ServiceScreen extends ConsumerWidget {
               style: const TextStyle(color: _muted, fontSize: 16, height: 1.65),
             ),
           ],
-          ServiceAvailability(
+    ];
+    final availability = ServiceAvailability(
             key: ValueKey(item.id),
             serviceId: item.id,
             onReview: (slot) {
@@ -612,9 +615,68 @@ class _ServiceScreen extends ConsumerWidget {
                 ),
               );
             },
+          );
+    return Scaffold(
+      backgroundColor: _canvas,
+      appBar: AppBar(
+        backgroundColor: _canvas,
+        title: Text(item.category),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: _FavoriteButton(serviceId: item.id),
           ),
-          const SizedBox(height: 24),
         ],
+      ),
+      body: LayoutBuilder(
+        builder: (context, box) {
+          final desktop = OceanWebLayout.isDesktop(box.maxWidth);
+          if (!desktop) {
+            return ListView(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+              children: [
+                gallery,
+                const SizedBox(height: 26),
+                ...details,
+                availability,
+                const SizedBox(height: 24),
+              ],
+            );
+          }
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(32, 28, 32, 40),
+            children: [
+              Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1160),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(flex: 5, child: gallery),
+                      const SizedBox(width: 32),
+                      Expanded(
+                        flex: 5,
+                        child: Card(
+                          margin: EdgeInsets.zero,
+                          child: Padding(
+                            padding: const EdgeInsets.all(26),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                ...details,
+                                availability,
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }

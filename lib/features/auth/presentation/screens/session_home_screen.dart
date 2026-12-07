@@ -1,5 +1,7 @@
 // Presenta el inicio después de preparar la sesión con la API.
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import '../../../../core/layout/ocean_web_layout.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import '../../../admin/presentation/admin_services_screen.dart';
@@ -97,7 +99,9 @@ class _SessionHomeScreenState extends ConsumerState<SessionHomeScreen> {
           alignment: Alignment.topCenter,
           child: SizedBox(
             width: catalogPage
-                ? constraints.maxWidth
+                ? (kIsWeb
+                    ? constraints.maxWidth.clamp(0.0, OceanWebLayout.maxContentWidth).toDouble()
+                    : constraints.maxWidth)
                 : constraints.maxWidth.clamp(0.0, 760.0).toDouble(),
             child: SingleChildScrollView(
               key: PageStorageKey(key),
@@ -206,6 +210,8 @@ class _SessionHomeScreenState extends ConsumerState<SessionHomeScreen> {
   @override
   Widget build(BuildContext context) {
     final session = ref.watch(apiSessionProvider);
+    final desktop = kIsWeb && OceanWebLayout.isDesktop(MediaQuery.sizeOf(context).width);
+    final showNavigation = session.asData != null;
     return PopScope(
       canPop: _tab == 0,
       onPopInvokedWithResult: (didPop, result) {
@@ -214,7 +220,7 @@ class _SessionHomeScreenState extends ConsumerState<SessionHomeScreen> {
         }
       },
       child: Scaffold(
-        appBar: _tab == 2 && session.asData != null
+        appBar: !desktop && _tab == 2 && showNavigation
             ? null
             : AppBar(
                 automaticallyImplyLeading: false,
@@ -253,7 +259,19 @@ class _SessionHomeScreenState extends ConsumerState<SessionHomeScreen> {
               ),
         backgroundColor: const Color(0xFFFFFCFA),
         body: SafeArea(
-          child: session.when(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (desktop && showNavigation) ...[
+                OceanWebNavigation(
+                  selectedIndex: _tab,
+                  onSelected: _signingOut ? null : _select,
+                ),
+                const VerticalDivider(width: 1),
+              ],
+              Expanded(
+                key: const ValueKey('session-content'),
+                child: session.when(
             loading: () => const Center(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -304,9 +322,12 @@ class _SessionHomeScreenState extends ConsumerState<SessionHomeScreen> {
                 _visited.contains(3) ? _account() : const SizedBox.shrink(),
               ],
             ),
+                ),
+              ),
+            ],
           ),
         ),
-        bottomNavigationBar: session.asData == null
+        bottomNavigationBar: desktop || !showNavigation
             ? null
             : NavigationBar(
                 selectedIndex: _tab,

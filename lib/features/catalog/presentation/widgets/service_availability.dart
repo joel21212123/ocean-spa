@@ -1,6 +1,7 @@
 // Consulta horarios reales y permite elegir hora y especialista.
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import '../../../../core/widgets/ocean_web_booking.dart';
 
 import 'location_card.dart';
 
@@ -314,7 +315,7 @@ class _ServiceAvailabilityState extends ConsumerState<ServiceAvailability>
           children: [
             const Expanded(
               child: Text(
-                'Elige tu momento',
+                'Reserva tu cita',
                 style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600),
               ),
             ),
@@ -332,6 +333,8 @@ class _ServiceAvailabilityState extends ConsumerState<ServiceAvailability>
           style: TextStyle(color: _muted, height: 1.5),
         ),
         const SizedBox(height: 18),
+        const OceanBookingStepHeading(number: 1, title: 'Elige la fecha'),
+        const SizedBox(height: 12),
         OutlinedButton.icon(
           onPressed: _chooseDate,
           icon: const Icon(Icons.calendar_month_outlined),
@@ -428,10 +431,7 @@ class _ServiceAvailabilityState extends ConsumerState<ServiceAvailability>
             child: const Text('Buscar otro día'),
           ),
         ] else ...[
-          const Text(
-            '¿Con quién te gustaría atenderte?',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
-          ),
+          const OceanBookingStepHeading(number: 2, title: 'Elige un especialista'),
           const SizedBox(height: 6),
           const Text(
             'Especialistas con disponibilidad en esta fecha.',
@@ -465,10 +465,7 @@ class _ServiceAvailabilityState extends ConsumerState<ServiceAvailability>
           ),
           if (_selectedSpecialist != null && times.isNotEmpty) ...[
             const SizedBox(height: 24),
-            const Text(
-              'Elige tu horario',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
-            ),
+            const OceanBookingStepHeading(number: 3, title: 'Elige tu horario'),
             const SizedBox(height: 6),
             const Text(
               'Cada opción muestra el inicio y el final del servicio.',
@@ -562,6 +559,17 @@ class _ServiceAvailabilityState extends ConsumerState<ServiceAvailability>
             ),
           ),
         ],
+        if (selected == null && widget.onReview != null && slots.isNotEmpty) ...[
+          const SizedBox(height: 20),
+          Text(
+            _selectedSpecialist == null
+              ? 'Elige un especialista para consultar sus horarios.'
+              : 'Selecciona un horario para continuar.',
+            style: const TextStyle(color: _muted, fontSize: 13),
+          ),
+          const SizedBox(height: 8),
+          const FilledButton(onPressed: null, child: Text('Continuar a la revisión')),
+        ],
         if (selected != null) ...[
           const SizedBox(height: 16),
           LocationCard(locationId: selected.locationId),
@@ -570,7 +578,7 @@ class _ServiceAvailabilityState extends ConsumerState<ServiceAvailability>
             FilledButton.icon(
               onPressed: updating ? null : () => widget.onReview!(selected),
               icon: const Icon(Icons.arrow_forward_rounded),
-              label: const Text('Revisar mi selección'),
+              label: const Text('Continuar a la revisión'),
             ),
         ],
         const SizedBox(height: 16),
