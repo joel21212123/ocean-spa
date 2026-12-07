@@ -30,7 +30,12 @@ class OceanWebNavigation extends StatelessWidget {
   final ValueChanged<int>? onSelected;
 
   @override
-  Widget build(BuildContext context) => NavigationRail(
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) => SingleChildScrollView(
+      child: SizedBox(
+        width: 216,
+        height: box.maxHeight < 400 ? 400 : box.maxHeight,
+        child: NavigationRail(
     extended: true,
     minExtendedWidth: 216,
     backgroundColor: Colors.white,
@@ -72,5 +77,8 @@ class OceanWebNavigation extends StatelessWidget {
         label: Text('Cuenta'),
       ),
     ],
+        ),
+      ),
+    ),
   );
 }
