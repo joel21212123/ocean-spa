@@ -58,13 +58,15 @@ compilación e instalación.
 
 ## Compilación y documentación técnica
 
-- Consulta [WEB_RESPONSIVE.md](WEB_RESPONSIVE.md) para conocer los cambios de interfaz, las pruebas y la descarga de compilaciones de revisión.
+- Consulta [WEB_RESPONSIVE.md](WEB_RESPONSIVE.md) para conocer los cambios de interfaz, las pruebas y la descarga de compilaciones validadas de main.
 - Consulta [el informe técnico](docs/INFORME_TECNICO_OCEAN.md) para la arquitectura, trazabilidad, validación y limitaciones del proyecto.
 - GitHub Actions permite compilar web y el APK de demostración; no publica automáticamente en Firebase Hosting.
 
 ## Estado de las pruebas
 
-Avance registrado al 29 de octubre de 2026:
+Actualización del 6 de diciembre de 2026: la PR #2 fue integrada en main. [CI web y Android](https://github.com/joel21212123/ocean-spa/actions/runs/47747217736): 12 pruebas web aprobadas (una omitida por variante), cinco pruebas Android aprobadas, compilación web y APK de demostración firmado. [Verificación API](https://github.com/joel21212123/ocean-api/actions/runs/47729893659): 30/30 pruebas, tres suites, build NestJS correcto. No se realizó un nuevo despliegue en Firebase Hosting ni una validación física de esta revisión.
+
+Avance histórico registrado al 29 de octubre de 2026:
 
 - Pruebas funcionales reportadas en Android y en un iPhone 17 Pro Max.
 - Pruebas de navegación web en celular y computadora.
