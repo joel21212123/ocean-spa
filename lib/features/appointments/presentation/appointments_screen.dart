@@ -1,4 +1,7 @@
 import '../../payments/payment_screen.dart';
+import 'dart:async';
+import 'appointment_filters.dart';
+import '../../reminders/appointment_reminders.dart';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -14,9 +17,15 @@ final bookingIdentityProvider = StreamProvider.autoDispose<String?>(
 );
 
 String bookingError(Object error) {
+  if (error is TimeoutException) {
+    return 'La conexión tardó demasiado. Actualiza Mis citas antes de enviar otra reserva; puede haberse registrado.';
+  }
+  if (error is StateError) {
+    return 'No pudimos validar tu sesión o la respuesta. Vuelve a consultar Mis citas.';
+  }
   if (error is PostgrestException) {
     if (error.code == 'PGRST202' || error.code == '42883') {
-      return 'Falta instalar sql/01_citas.sql en el proyecto de Ocean.';
+      return 'El servicio de reservas no está disponible temporalmente. Inténtalo más tarde.';
     }
     if (error.code == '42501') {
       return 'Tu cuenta no tiene acceso. Vuelve a iniciar sesion.';
@@ -24,7 +33,7 @@ String bookingError(Object error) {
     if (error.code == '22023' || error.code == 'P0001') {
       return error.message;
     }
-    if (error.code == '23P01') {
+    if (error.code == '23505' || error.code == '40001' || error.code == '23P01') {
       return 'Ese horario acaba de ocuparse. Elige otro.';
     }
   }
@@ -88,6 +97,8 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen> {
   bool _history = false;
   bool _busy = false;
   int _page = 0;
+  AppointmentFilter _filter = AppointmentFilter.all;
+  bool _filterHasMore = false;
 
   @override
   void initState() {
@@ -97,29 +108,49 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen> {
 
   Future<List<Map<String, dynamic>>> _fetch() async {
     final history = _history;
-    final offset = _page * 20;
+    final pageIndex = _page;
+    final filter = _filter;
+    final offset = pageIndex * 20;
     await ref.read(apiSessionProvider.future);
     if (!mounted ||
         _uid == null ||
         FirebaseAuth.instance.currentUser?.uid != _uid) {
       throw StateError('La sesion cambio.');
     }
-    final result = await Supabase.instance.client
-        .rpc(
-          'ocean_citas_list',
-          params: {
-            'p_admin': widget.admin,
-            'p_history': history,
-            'p_offset': offset,
-          },
-        )
-        .timeout(const Duration(seconds: 30));
-    if (FirebaseAuth.instance.currentUser?.uid != _uid) {
-      throw StateError('La sesion cambio.');
+    Future<List<Map<String, dynamic>>> page(int start) async {
+      if (FirebaseAuth.instance.currentUser?.uid != _uid) {
+        throw StateError('La sesión cambió.');
+      }
+      final result = await Supabase.instance.client.rpc(
+        'ocean_citas_list',
+        params: {
+          'p_admin': widget.admin,
+          'p_history': history,
+          'p_offset': start,
+        },
+      ).timeout(const Duration(seconds: 30));
+      if (FirebaseAuth.instance.currentUser?.uid != _uid) {
+        throw StateError('La sesión cambió.');
+      }
+      return (result as List).map((r) => Map<String, dynamic>.from(r as Map)).toList();
     }
-    return (result as List)
-        .map((r) => Map<String, dynamic>.from(r as Map))
-        .toList();
+    if (!widget.admin || filter == AppointmentFilter.all) return page(offset);
+    // La RPC vigente pagina de 20 en 20. En revisión, filtrar hasta
+    // 200 registros por bloque, conservando la posibilidad de avanzar.
+    // No se afirma que este bloque represente todo el historial.
+    final collected = <Map<String, dynamic>>[];
+    bool more = false;
+    for (var i = 0; i < 10; i++) {
+      final rows = await page(pageIndex * 200 + i * 20);
+      collected.addAll(rows.take(20).where((row) => filter.matches(row)));
+      more = rows.length > 20;
+      if (!more) break;
+      if (!mounted || filter != _filter || history != _history || pageIndex != _page) break;
+    }
+    if (mounted && filter == _filter && history == _history && pageIndex == _page) {
+      _filterHasMore = more;
+    }
+    return collected;
   }
 
   void _reload() {
@@ -190,6 +221,10 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen> {
         return;
       }
       ref.invalidate(serviceAvailabilityProvider);
+      if (action == 'cancel' && !widget.admin) {
+        await AppointmentReminders.cancel(row['id'] as String);
+      }
+      if (!mounted) return;
       _reload();
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text('Cita actualizada.')));
@@ -262,6 +297,28 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen> {
               ],
             ),
           ),
+          if (widget.admin)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+              child: Wrap(
+                spacing: 8, runSpacing: 6,
+                children: [
+                  for (final filter in AppointmentFilter.values)
+                    ChoiceChip(
+                      label: Text(filter.label),
+                      selected: _filter == filter,
+                      onSelected: _busy ? null : (_) {
+                        setState(() {
+                          _filter = filter;
+                          _page = 0;
+                          _filterHasMore = false;
+                          _future = _fetch();
+                        });
+                      },
+                    ),
+                ],
+              ),
+            ),
           Expanded(
             child: FutureBuilder<List<Map<String, dynamic>>>(
               future: _future,
@@ -299,13 +356,15 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen> {
                               ? 'Citas del spa · Horario de Perú'
                               : 'Tus visitas a Ocean · Horario de Perú',
                         ),
+                        if (widget.admin && _filter != AppointmentFilter.all)
+                          const Text('Filtrado por bloques de hasta 200 citas. Usa Siguiente si quedan registros.'),
                         const SizedBox(height: 16),
                         if (rows.isEmpty)
                           const Padding(
                             padding: EdgeInsets.all(24),
                             child: Text('No hay citas en esta pagina.'),
                           ),
-                        for (final row in rows.take(20)) _card(row),
+                        for (final row in (widget.admin && _filter != AppointmentFilter.all ? rows : rows.take(20))) _card(row),
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
@@ -320,7 +379,7 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen> {
                             ),
                             Text('Pagina ${_page + 1}'),
                             TextButton(
-                              onPressed: _busy || rows.length <= 20
+                              onPressed: _busy || (widget.admin && _filter != AppointmentFilter.all ? !_filterHasMore : rows.length <= 20)
                                   ? null
                                   : () {
                                       _page++;
@@ -367,6 +426,10 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen> {
     }
     setState(() => _busy = true);
     try {
+      await ref.read(apiSessionProvider.future);
+      if (!mounted || FirebaseAuth.instance.currentUser?.uid != _uid || _uid == null) {
+        throw StateError('La sesión cambió.');
+      }
       await Supabase.instance.client
           .rpc(
             'ocean_payment_local',
@@ -442,6 +505,15 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen> {
               '${status == 'pending_quote' ? 'Cotizacion' : 'Importe de la cita'}: ${appointmentMoney(row['total_cents'])}',
             ),
             if (managed) Text(paymentLabel(payment)),
+            if (!widget.admin && status == 'confirmed' && future) ...[
+              if (DateTime.parse(row['starts_at'] as String).difference(DateTime.now()) <= const Duration(hours: 1))
+                const Text('Tu cita se acerca. Revisa el horario y llega con anticipación.'),
+              AppointmentReminderButton(
+                appointmentId: row['id'] as String,
+                startsAt: DateTime.parse(row['starts_at'] as String),
+                uid: _uid!,
+              ),
+            ],
             if (managed && !widget.admin && status == 'confirmed' && future)
               TextButton.icon(
                 onPressed: _busy
@@ -464,6 +536,8 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen> {
             if (managed &&
                 widget.admin &&
                 !paymentLocked &&
+                payment['paid'] != true &&
+                row['total_cents'] != null &&
                 (status == 'confirmed' || status == 'completed'))
               OutlinedButton(
                 onPressed: _busy ? null : () => _recordLocal(row),

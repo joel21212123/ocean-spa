@@ -11,6 +11,7 @@ import 'admin_location.dart';
 import '../../appointments/presentation/appointments_screen.dart';
 import 'admin_agenda.dart';
 import 'admin_photos.dart';
+import '../promotions/admin_campaign_screen.dart';
 import '../../catalog/presentation/controllers/ctrl_catalog.dart';
 
 class AdminEntry extends ConsumerWidget {
@@ -606,6 +607,12 @@ class _AdminDashboard extends ConsumerWidget {
                           'Tu equipo y su agenda',
                           'Especialistas, turnos y días no disponibles.',
                           const AdminAgendaButton(),
+                        ),
+                        _section(
+                          Icons.campaign_outlined,
+                          'Promociones y temporadas',
+                          'Prepara descuentos por fecha, elige servicios y reutiliza campañas.',
+                          const AdminCampaignButton(),
                         ),
                         _section(
                           Icons.place_outlined,

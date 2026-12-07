@@ -1,6 +1,7 @@
 import '../../payments/payment_screen.dart';
 
 import 'dart:math';
+import '../../reminders/appointment_reminders.dart';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -17,6 +18,7 @@ import '../../profile/presentation/profile_screen.dart';
 class BookingConfirmation extends ConsumerStatefulWidget {
   const BookingConfirmation({
     this.payOnline = false,
+    this.canReserve = true,
     required this.item,
     required this.slot,
     required this.onRecorded,
@@ -24,6 +26,7 @@ class BookingConfirmation extends ConsumerStatefulWidget {
     super.key,
   });
   final bool payOnline;
+  final bool canReserve;
   final CatalogItem item;
   final ServiceSlot slot;
   final VoidCallback onRecorded;
@@ -37,6 +40,7 @@ class _BookingConfirmationState extends ConsumerState<BookingConfirmation> {
   late final String? _uid = FirebaseAuth.instance.currentUser?.uid;
   late final String _request = _uuid();
   bool _busy = false;
+  bool _submitted = false;
   String? _error;
   String? _result;
   Map<String, dynamic>? _payment;
@@ -51,7 +55,7 @@ class _BookingConfirmationState extends ConsumerState<BookingConfirmation> {
   }
 
   Future<void> _reserve() async {
-    if (_busy || _result != null) {
+    if (_busy || _result != null || (!widget.canReserve && !_submitted)) {
       return;
     }
     setState(() {
@@ -67,7 +71,7 @@ class _BookingConfirmationState extends ConsumerState<BookingConfirmation> {
         throw StateError('La sesion cambio.');
       }
       final profile = await CustomerProfiles.load(_uid);
-      if (!mounted) {
+      if (!mounted || FirebaseAuth.instance.currentUser?.uid != _uid) {
         return;
       }
       if (profile == null) {
@@ -90,6 +94,7 @@ class _BookingConfirmationState extends ConsumerState<BookingConfirmation> {
         }
         return;
       }
+      _submitted = true;
       final id = await Supabase.instance.client
           .rpc(
             'ocean_reserve',
@@ -108,12 +113,15 @@ class _BookingConfirmationState extends ConsumerState<BookingConfirmation> {
       if (!mounted || FirebaseAuth.instance.currentUser?.uid != _uid) {
         return;
       }
-      setState(() => _result = id as String);
+      if (id is! String || id.isEmpty) {
+        throw const FormatException('Respuesta de reserva no reconocida');
+      }
+      setState(() => _result = id);
       try {
         final payment = await Supabase.instance.client
             .rpc('ocean_payment_status', params: {'p_id': id})
             .timeout(const Duration(seconds: 15));
-        if (mounted) {
+        if (mounted && FirebaseAuth.instance.currentUser?.uid == _uid) {
           setState(() => _payment = Map<String, dynamic>.from(payment as Map));
         }
       } catch (_) {
@@ -127,7 +135,7 @@ class _BookingConfirmationState extends ConsumerState<BookingConfirmation> {
       if (widget.payOnline && !widget.item.isQuote && mounted) {
         await Navigator.of(context).push<void>(
           MaterialPageRoute(
-            builder: (_) => PaymentScreen(appointmentId: id as String),
+            builder: (_) => PaymentScreen(appointmentId: id),
           ),
         );
       }
@@ -188,6 +196,12 @@ class _BookingConfirmationState extends ConsumerState<BookingConfirmation> {
                 ),
                 child: const Text('Ver pago de esta reserva'),
               ),
+            if (!widget.item.isQuote)
+              AppointmentReminderButton(
+                appointmentId: _result!,
+                startsAt: widget.slot.startsAt,
+                uid: _uid!,
+              ),
             SelectableText('Codigo: $_result'),
             const SizedBox(height: 16),
             const AppointmentsButton(),
@@ -207,7 +221,7 @@ class _BookingConfirmationState extends ConsumerState<BookingConfirmation> {
                 ),
               ),
             FilledButton.icon(
-              onPressed: _busy ? null : _reserve,
+              onPressed: _busy || (!widget.canReserve && !_submitted) ? null : _reserve,
               icon: _busy
                   ? const SizedBox(
                       width: 18,
@@ -219,13 +233,16 @@ class _BookingConfirmationState extends ConsumerState<BookingConfirmation> {
                 _busy
                     ? 'Guardando reserva...'
                     : widget.item.isQuote
-                    ? 'Solicitar cita y cotizacion'
+                    ? 'Solicitar cita y cotización'
                     : widget.payOnline
                     ? 'Reservar y revisar pago'
                     : 'Reservar y pagar en el local',
               ),
             ),
-            if (_error != null) const AppointmentsButton(),
+            if (_error != null) ...[
+              if (_submitted) const Text('Si reintentas en esta pantalla, se reutiliza la misma solicitud. Verifica Mis citas antes de empezar otra.'),
+              const AppointmentsButton(),
+            ],
           ],
         ],
       ),

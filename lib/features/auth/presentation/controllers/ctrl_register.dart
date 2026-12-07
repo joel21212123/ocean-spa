@@ -30,6 +30,7 @@ class CtrlRegister extends Notifier<AsyncValue<VerificationDelivery?>> {
   Future<void> register({
     required String email,
     required String password,
+    String? displayName,
   }) async {
     if (state.isLoading || state.asData?.value != null) {
       return;
@@ -51,6 +52,13 @@ class CtrlRegister extends Notifier<AsyncValue<VerificationDelivery?>> {
       return;
     }
 
+    final name = displayName?.trim() ?? '';
+    if (name.isNotEmpty && name.runes.length <= 100) {
+      try { await service.setDisplayName(name); } catch (_) {
+        // La cuenta ya existe: el nombre se puede completar en Mi perfil.
+      }
+    }
+    if (!ref.mounted) return;
     await _sendVerification(service);
   }
 

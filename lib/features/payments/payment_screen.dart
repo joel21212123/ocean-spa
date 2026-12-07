@@ -17,6 +17,7 @@ String paymentMoney(dynamic cents) => cents == null
     ? 'Por cotizar'
     : 'S/ ${((cents as num) / 100).toStringAsFixed(2)}';
 String paymentLabel(Map<String, dynamic> p) {
+  if (p.isEmpty) return 'Estado de pago aún no consultado';
   if (p['disputed'] == true) {
     return 'Pago en revision · Consulta con el spa';
   }
@@ -145,18 +146,37 @@ class _PaymentScreenState extends State<PaymentScreen>
       _error = null;
     });
     try {
+      // Una conciliación temporalmente fallida no impide consultar el estado
+      // persistido de la reserva. No se reenvía ningún cargo desde aquí.
+      String? syncWarning;
       if (_session != null) {
-        await _api('status', post: true, body: {'session': _session});
+        try {
+          await _api('status', post: true, body: {'session': _session});
+        } catch (_) {
+          syncWarning = 'El proveedor aún no confirma el resultado. No repitas el pago.';
+        }
       }
+      if (!mounted || FirebaseAuth.instance.currentUser?.uid != _uid) return;
       final result = await Supabase.instance.client
           .rpc('ocean_payment_status', params: {'p_id': widget.appointmentId})
           .timeout(const Duration(seconds: 30));
-      final summary = await _api('appointments/${widget.appointmentId}');
-      if (mounted && FirebaseAuth.instance.currentUser?.uid == _uid) {
-        setState(() {
-          _status = Map<String, dynamic>.from(result as Map);
-          _summary = summary;
-        });
+      if (!mounted || FirebaseAuth.instance.currentUser?.uid != _uid) return;
+      setState(() {
+        _status = Map<String, dynamic>.from(result as Map);
+        _error = syncWarning;
+      });
+      try {
+        final summary = await _api('appointments/${widget.appointmentId}');
+        if (mounted && FirebaseAuth.instance.currentUser?.uid == _uid) {
+          setState(() => _summary = summary);
+        }
+      } catch (_) {
+        if (mounted && FirebaseAuth.instance.currentUser?.uid == _uid) {
+          setState(() {
+            _summary = null;
+            _error = syncWarning ?? 'La cita existe. No pudimos consultar su importe ahora. Actualiza antes de pagar.';
+          });
+        }
       }
     } catch (e) {
       if (mounted) {
@@ -254,6 +274,7 @@ class _PaymentScreenState extends State<PaymentScreen>
   Widget build(BuildContext context) {
     final s = _summary;
     final paid = _status['paid'] == true;
+    final fixedTotal = s?['total'];
     return Scaffold(
       appBar: AppBar(
         title: const Text('Tu pago'),
@@ -333,6 +354,8 @@ class _PaymentScreenState extends State<PaymentScreen>
               ),
             if (!oceanDemo && !paid &&
                 s != null &&
+                _error == null &&
+                fixedTotal is num && fixedTotal > 0 &&
                 s['status'] == 'confirmed' &&
                 ![
                   'refunded',

@@ -103,6 +103,9 @@ class _ServiceAvailabilityState extends ConsumerState<ServiceAvailability>
   String? _selectedSpecialist;
   String? _selectedTime;
   String? _notice;
+  bool _watchSlots = false;
+  String? _watchSpecialist;
+  Set<String>? _lastWatchedSlots;
   int _visibleCount = 6;
 
   static const _soft = Color(0xFFF2EAF0);
@@ -251,6 +254,8 @@ class _ServiceAvailabilityState extends ConsumerState<ServiceAvailability>
       _selectedTime = null;
       _visibleCount = 6;
       _notice = null;
+      _watchSlots = false;
+      _lastWatchedSlots = null;
     });
   }
 
@@ -287,6 +292,24 @@ class _ServiceAvailabilityState extends ConsumerState<ServiceAvailability>
     });
   }
 
+  void _compareWatchedSlots(List<ServiceSlot> slots) {
+    if (!_watchSlots) return;
+    final current = slots.where((slot) => _watchSpecialist == null || slot.specialistId == _watchSpecialist)
+        .map((slot) => '${slot.specialistId}|${slot.timeKey}').toSet();
+    final before = _lastWatchedSlots;
+    _lastWatchedSlots = current;
+    if (before == null || !mounted || ModalRoute.of(context)?.isCurrent != true) return;
+    if (current.difference(before).isNotEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Se abrió un nuevo horario. Consulta la disponibilidad antes de reservar.'),
+      ));
+    } else if (before.isNotEmpty && current.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('La disponibilidad del especialista cambió. Elige otra opción.'),
+      ));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final userId = FirebaseAuth.instance.currentUser?.uid;
@@ -303,6 +326,7 @@ class _ServiceAvailabilityState extends ConsumerState<ServiceAvailability>
         final slots = next.asData?.value;
         if (slots != null) {
           _checkSelection(slots);
+          _compareWatchedSlots(slots);
         }
       }
     });
@@ -581,6 +605,23 @@ class _ServiceAvailabilityState extends ConsumerState<ServiceAvailability>
               label: const Text('Continuar a la revisión'),
             ),
         ],
+        const SizedBox(height: 12),
+        SwitchListTile.adaptive(
+          contentPadding: EdgeInsets.zero,
+          value: _watchSlots,
+          title: const Text('Avisarme de nuevos horarios'),
+          subtitle: Text(_watchSlots && _watchSpecialist != null
+            ? 'Vigilando el especialista elegido mientras esta pantalla está abierta.'
+            : 'Aviso en pantalla, para esta fecha. No garantiza un cupo.'),
+          onChanged: (value) {
+            setState(() {
+              _watchSlots = value;
+              _watchSpecialist = value ? _selectedSpecialist : null;
+              _lastWatchedSlots = null;
+            });
+            if (value) _compareWatchedSlots(slots);
+          },
+        ),
         const SizedBox(height: 16),
         const Text(
           'La disponibilidad se actualiza automáticamente '

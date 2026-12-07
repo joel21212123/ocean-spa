@@ -19,6 +19,7 @@ class RegisterForm extends ConsumerStatefulWidget {
 // Conserva los campos y las preferencias visuales del registro.
 class _RegisterFormState extends ConsumerState<RegisterForm> {
   final _formKey = GlobalKey<FormState>();
+  final _name = TextEditingController();
   final _email = TextEditingController();
   final _password = TextEditingController();
   final _confirmation = TextEditingController();
@@ -28,6 +29,7 @@ class _RegisterFormState extends ConsumerState<RegisterForm> {
   // Libera los campos cuando se cierra el formulario.
   @override
   void dispose() {
+    _name.dispose();
     _email.dispose();
     _password.dispose();
     _confirmation.dispose();
@@ -92,7 +94,7 @@ class _RegisterFormState extends ConsumerState<RegisterForm> {
 
     await ref
         .read(registerControllerProvider.notifier)
-        .register(email: _email.text, password: _password.text);
+        .register(email: _email.text, password: _password.text, displayName: _name.text);
 
     if (!mounted) {
       return;
@@ -118,6 +120,17 @@ class _RegisterFormState extends ConsumerState<RegisterForm> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          TextFormField(
+            key: const ValueKey('register_name'),
+            controller: _name,
+            enabled: !loading,
+            maxLength: 100,
+            textCapitalization: TextCapitalization.words,
+            autofillHints: const [AutofillHints.name],
+            textInputAction: TextInputAction.next,
+            decoration: const InputDecoration(labelText: 'Nombre o alias (opcional)', helperText: 'Puedes editarlo en tu perfil después.'),
+          ),
+          const SizedBox(height: 12),
           TextFormField(
             key: const ValueKey('register_email'),
             controller: _email,

@@ -6,12 +6,15 @@ import 'package:firebase_auth/firebase_auth.dart';
 
 import '../../../admin/presentation/admin_services_screen.dart';
 import '../../../appointments/presentation/appointments_screen.dart';
+import '../../../reminders/appointment_reminders.dart';
+import '../../../cart/cart_screen.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../catalog/presentation/widgets/catalog_content.dart';
 import '../../../profile/data/customer_profile.dart';
 import '../../../profile/presentation/profile_screen.dart';
+import '../../../profile/presentation/personal_preferences_screen.dart';
 import '../../data/services/api_session_service.dart';
 import '../controllers/ctrl_api_session.dart';
 import '../controllers/ctrl_register.dart';
@@ -45,6 +48,7 @@ class _SessionHomeScreenState extends ConsumerState<SessionHomeScreen> {
     });
 
     try {
+      await AppointmentReminders.cancelAll();
       await ref.read(authServiceProvider).signOut();
 
       if (!mounted) {
@@ -166,6 +170,18 @@ class _SessionHomeScreenState extends ConsumerState<SessionHomeScreen> {
               }
             },
           ),
+          if (oceanProfilePreferences) ...[
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.tune),
+              title: const Text('Preferencias personales'),
+              subtitle: const Text('Alias, identidad, cumpleaños y avisos voluntarios'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => const PersonalPreferencesScreen(),
+              )),
+            ),
+          ],
           const Divider(height: 28),
           const AdminEntry(),
           ListTile(
@@ -227,6 +243,7 @@ class _SessionHomeScreenState extends ConsumerState<SessionHomeScreen> {
                 backgroundColor: const Color(0xFFFFFCFA),
                 surfaceTintColor: Colors.transparent,
                 titleSpacing: 20,
+                actions: [if (showNavigation) const OceanCartButton()],
                 title: Row(
                   children: [
                     Image.asset(

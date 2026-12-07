@@ -34,6 +34,14 @@ class AuthService {
     );
   }
 
+  // El nombre de presentación es independiente del correo de acceso.
+  Future<void> setDisplayName(String name) async {
+    final user = _requireUser();
+    final value = name.trim();
+    if (value.isEmpty || value.runes.length > 100) return;
+    await user.updateDisplayName(value);
+  }
+
   // Define el acceso que implementaremos después de comprobar sus pruebas.
   // Inicia sesión con Firebase sin modificar la contraseña introducida.
   Future<void> signIn({required String email, required String password}) async {
