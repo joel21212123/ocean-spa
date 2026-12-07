@@ -1,17 +1,22 @@
-# Ocean SPA – actualización web responsive
+# Ocean SPA – interfaz para web y celular
 
-Rama `web/mejora-responsive`. Ajustes de interfaz sin cambios en el backend ni en los permisos.
+Rama `web/mejora-responsive`. Ajustes de presentación y navegación para web y Android/iOS, sin cambios en los permisos ni el servicio de reservas del backend.
 
-- Escritorio a partir de 950 px: acceso en dos paneles, navegación lateral y ancho de contenido limitado.
-- Navegador móvil: catálogo en una o dos columnas según el espacio; se conservan los controles de navegación móvil.
-- Catálogo: encabezado, búsqueda con limpieza, filtros con recuento, tarjetas con acceso al detalle.
-- Detalle de servicio: galería y selección de horario en dos columnas en escritorio; conserva el orden en móvil.
-- Se utiliza la información y las fotografías de servicios publicados, sin datos simulados.
+## Interfaz
+- Escritorio: acceso en dos paneles, menú lateral y ancho de contenido limitado.
+- Celular: navegación inferior, catálogo en una o dos columnas según espacio y categorías visibles.
+- Catálogo: búsqueda, filtros con recuento y tarjetas con precio, duración y acceso a horarios.
+- Reserva: fecha, especialista y horario numerados; indicaciones para continuar.
+- Pago: opciones visibles sin carrusel (en el local y online), resumen centrado.
+- Se conserva la información real del catálogo; no se agregan servicios ficticios.
 
-## Validación
+## Compilaciones de GitHub Actions
+**Ocean - Web y Android responsive** produce dos artefactos:
+- Ocean-Web-Responsive: compilación `build/web`, que no despliega automáticamente.
+- Ocean-Demo-Android-v2: instalador APK universal firmado con clave de prueba y SHA-256.
 
-GitHub Actions: **Ocean Web – validación responsive**. Ejecuta las pruebas de la navegación y de los puntos de adaptación y compila el proyecto Flutter para web. El artefacto Ocean-Web-Responsive contiene la compilación de `build/web`; no despliega automáticamente ni modifica Firebase Hosting.
+Las pruebas comprueban puntos de adaptación, navegación, selección de pago en 320, 390 y 1200 px y que la demo no permita pago online. No sustituyen pruebas de extremo a extremo con cuentas reales y dispositivos.
 
-Para actualizar el sitio de desarrollo, usar el entorno Firebase autorizado del propietario y comprobar primero la configuración de Hosting y el proyecto de destino. No introducir credenciales en el repositorio.
+El APK de demostración se compila con `OCEAN_DEMO=true` y se etiqueta Ocean Demo. Internet y una cuenta de prueba autorizada son necesarios; las otras operaciones utilizan los datos de desarrollo. No registrar cobros reales. El identificador Android sigue siendo el original para conservar el proyecto Firebase; puede existir conflicto de firma con una instalación anterior.
 
-Las pruebas de la interfaz no constituyen una validación completa de las reservas, pagos ni del backend.
+Para actualizar la web de desarrollo, emplear el entorno Firebase autorizado y verificar el proyecto de destino. No guardar credenciales en Git.
