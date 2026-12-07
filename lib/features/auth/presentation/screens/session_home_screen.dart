@@ -270,6 +270,7 @@ class _SessionHomeScreenState extends ConsumerState<SessionHomeScreen> {
                 const VerticalDivider(width: 1),
               ],
               Expanded(
+                key: const ValueKey('session-content'),
                 child: session.when(
             loading: () => const Center(
               child: Column(
