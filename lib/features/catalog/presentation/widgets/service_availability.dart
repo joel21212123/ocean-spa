@@ -13,6 +13,8 @@ import 'dart:async';
 
 import '../../../auth/presentation/controllers/ctrl_api_session.dart';
 
+const _visualPreview = bool.fromEnvironment('OCEAN_VISUAL_PREVIEW');
+
 typedef AvailabilityRequest = ({String serviceId, String date, String userId});
 
 class ServiceSlot {
@@ -156,6 +158,7 @@ class _ServiceAvailabilityState extends ConsumerState<ServiceAvailability>
   void initState() {
     super.initState();
     _date = _todayInPeru();
+    if (_visualPreview) _selectedSpecialist = 'visual-specialist-a';
     WidgetsBinding.instance.addObserver(this);
     _startTimer();
   }
@@ -197,7 +200,7 @@ class _ServiceAvailabilityState extends ConsumerState<ServiceAvailability>
       return;
     }
 
-    final userId = FirebaseAuth.instance.currentUser?.uid;
+    final userId = _visualPreview ? 'visual-preview-user' : FirebaseAuth.instance.currentUser?.uid;
     if (userId == null) {
       return;
     }
@@ -289,7 +292,7 @@ class _ServiceAvailabilityState extends ConsumerState<ServiceAvailability>
 
   @override
   Widget build(BuildContext context) {
-    final userId = FirebaseAuth.instance.currentUser?.uid;
+    final userId = _visualPreview ? 'visual-preview-user' : FirebaseAuth.instance.currentUser?.uid;
 
     if (userId == null) {
       return const Text('Inicia sesión para consultar los horarios.');
