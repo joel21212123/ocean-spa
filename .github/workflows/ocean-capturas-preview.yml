@@ -1,0 +1,87 @@
+name: Capturas de Ocean - revisión visual
+
+on:
+  push:
+    branches: [web/capturas-preview]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  screenshots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Flutter 3.47.5
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init "$RUNNER_TEMP/flutter"
+          git -C "$RUNNER_TEMP/flutter" remote add origin https://github.com/flutter/flutter.git
+          git -C "$RUNNER_TEMP/flutter" fetch --depth=1 origin refs/tags/3.47.5:refs/tags/3.47.5
+          git -C "$RUNNER_TEMP/flutter" checkout -b stable 3.47.5
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - name: Compilar vista aislada
+        run: |
+          flutter config --no-analytics
+          flutter precache --web
+          flutter pub get --enforce-lockfile
+          flutter build web --release --target=lib/visual_preview.dart --dart-define=OCEAN_VISUAL_PREVIEW=true
+      - name: Capturar interfaces en Chrome
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/capturas" "$RUNNER_TEMP/ocean-preview-tools"
+          python3 -m http.server 7357 --bind 127.0.0.1 --directory "$GITHUB_WORKSPACE/build/web" > "$RUNNER_TEMP/ocean-http.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          cd "$RUNNER_TEMP/ocean-preview-tools"
+          npm install --no-audit --no-fund --no-save playwright@1.51.1
+          export OCEAN_CHROME="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          node <<'NODE'
+          const { chromium } = require('playwright');
+          const path = require('node:path');
+          (async () => {
+            const browser = await chromium.launch({
+              executablePath: process.env.OCEAN_CHROME, headless: true,
+              args: ['--no-sandbox','--disable-dev-shm-usage','--use-angle=swiftshader','--enable-unsafe-swiftshader']
+            });
+            const options = [
+              ['01_web_acceso','login',1440,900],
+              ['02_web_catalogo','catalog',1440,1000],
+              ['03_web_reserva','detail',1440,1000],
+              ['04_web_pago','payment',1200,800],
+              ['05_celular_acceso','login',390,844],
+              ['06_celular_catalogo','catalog',390,844],
+              ['07_celular_reserva','detail',390,844],
+              ['08_celular_pago','payment',390,844],
+            ];
+            for (const [name,screen,width,height] of options) {
+              const context = await browser.newContext({ viewport:{width,height}, deviceScaleFactor:1 });
+              const page = await context.newPage();
+              page.on('pageerror', error => console.log(name, 'PAGE ERROR', error.message));
+              await page.goto('http://127.0.0.1:7357/?screen='+screen, {waitUntil:'load'});
+              await page.waitForFunction(() => Boolean(document.querySelector('flutter-view, flt-glass-pane')), {timeout:60000});
+              await page.waitForTimeout(2500);
+              if (name === '07_celular_reserva') {
+                await page.mouse.move(195,600);
+                await page.mouse.wheel(0,490);
+                await page.waitForTimeout(600);
+              }
+              await page.screenshot({path:path.join(process.env.GITHUB_WORKSPACE,'capturas',name+'.png')});
+              console.log('Capturada',name,width,height);
+              await context.close();
+            }
+            await browser.close();
+          })().catch(error => { console.error(error); process.exitCode=1; });
+          NODE
+      - name: Guardar capturas
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ocean-capturas-revision
+          path: capturas/
+          if-no-files-found: error
+          retention-days: 30
