@@ -630,23 +630,8 @@ class _ServiceScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return Scaffold(
-      backgroundColor: _canvas,
-      appBar: AppBar(
-        backgroundColor: _canvas,
-        title: Text(item.category),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: _FavoriteButton(serviceId: item.id),
-          ),
-        ],
-      ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
-        children: [
-          ServiceGallery(key: ValueKey('gallery-${item.id}'), item: item),
-          const SizedBox(height: 26),
+    final gallery = ServiceGallery(key: ValueKey('gallery-${item.id}'), item: item);
+    final details = <Widget>[
           Text(
             item.category.toUpperCase(),
             style: const TextStyle(
@@ -696,7 +681,8 @@ class _ServiceScreen extends ConsumerWidget {
               style: const TextStyle(color: _muted, fontSize: 16, height: 1.65),
             ),
           ],
-          ServiceAvailability(
+    ];
+    final availability = ServiceAvailability(
             key: ValueKey(item.id),
             serviceId: item.id,
             onReview: (slot) {
@@ -722,9 +708,69 @@ class _ServiceScreen extends ConsumerWidget {
                 ),
               );
             },
+          );
+    return Scaffold(
+      backgroundColor: _canvas,
+      appBar: AppBar(
+        backgroundColor: _canvas,
+        title: Text(item.category),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: _FavoriteButton(serviceId: item.id),
           ),
-          const SizedBox(height: 24),
         ],
+      ),
+      body: LayoutBuilder(
+        builder: (context, box) {
+          final desktop = kIsWeb && OceanWebLayout.isDesktop(box.maxWidth);
+          if (!desktop) {
+            return ListView(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+              children: [
+                gallery,
+                const SizedBox(height: 26),
+                ...details,
+                availability,
+                const SizedBox(height: 24),
+              ],
+            );
+          }
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(32, 28, 32, 40),
+            children: [
+              Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1160),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(flex: 5, child: gallery),
+                      const SizedBox(width: 32),
+                      Expanded(
+                        flex: 5,
+                        child: Card(
+                          margin: EdgeInsets.zero,
+                          child: Padding(
+                            padding: const EdgeInsets.all(26),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                ...details,
+                                const Divider(height: 40),
+                                availability,
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
