@@ -22,6 +22,9 @@ del negocio ni implica un acuerdo comercial vigente.
 - Flujo de reserva con pago en el local.
 - Integración de pago online en desarrollo.
 - Navegación web adaptada a dispositivos móviles y computadoras.
+- Catálogo compartido con cuadrícula adaptable, filtros visibles y selección guiada de reserva.
+- Entrada animada web escalonada; se conserva la animación de bienvenida nativa.
+- Variante APK de demostración sin inicio de pagos online.
 
 ## Administración
 
@@ -52,6 +55,12 @@ https://ocean-beauty-spa-dev.web.app
 La versión web permite realizar pruebas desde el navegador.
 Las versiones nativas de Android e iOS requieren su propia
 compilación e instalación.
+
+## Compilación y documentación técnica
+
+- Consulta [WEB_RESPONSIVE.md](WEB_RESPONSIVE.md) para conocer los cambios de interfaz, las pruebas y la descarga de compilaciones de revisión.
+- Consulta [el informe técnico](docs/INFORME_TECNICO_OCEAN.md) para la arquitectura, trazabilidad, validación y limitaciones del proyecto.
+- GitHub Actions permite compilar web y el APK de demostración; no publica automáticamente en Firebase Hosting.
 
 ## Estado de las pruebas
 
