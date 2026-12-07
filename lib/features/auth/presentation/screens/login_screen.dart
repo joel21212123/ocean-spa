@@ -217,7 +217,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         child: const Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Text('Empezar'),
+                            Text('Iniciar sesión'),
                             SizedBox(width: 12),
                             Icon(Icons.arrow_forward_rounded, size: 18),
                           ],
@@ -226,7 +226,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       const SizedBox(height: 10),
                       TextButton(
                         onPressed: onSignUp,
-                        child: const Text('Soy nueva en Ocean · Crear cuenta'),
+                        child: const Text('Crear una cuenta'),
                       ),
                     ],
                   ),
@@ -275,7 +275,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Bienvenida a tu momento de bienestar',
+                  'Inicia sesión para gestionar tus citas',
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.bodyLarge,
                 ),
