@@ -1,4 +1,4 @@
-name: Ocean Web - validación responsive
+name: Ocean - Web y Android responsive
 
 on:
   push:
@@ -34,7 +34,7 @@ jobs:
           flutter precache --web
           flutter pub get --enforce-lockfile
       - name: Pruebas responsive
-        run: flutter test test/ocean_web_layout_test.dart
+        run: flutter test test/ocean_web_layout_test.dart test/ocean_booking_ui_test.dart
       - name: Compilación web
         run: flutter build web --release
       - name: Verificación de salida
@@ -47,5 +47,61 @@ jobs:
         with:
           name: Ocean-Web-Responsive
           path: build/web/
+          if-no-files-found: error
+          retention-days: 90
+
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Flutter 3.47.5
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init "$RUNNER_TEMP/flutter"
+          git -C "$RUNNER_TEMP/flutter" remote add origin https://github.com/flutter/flutter.git
+          git -C "$RUNNER_TEMP/flutter" fetch --depth=1 origin refs/tags/3.47.5:refs/tags/3.47.5
+          git -C "$RUNNER_TEMP/flutter" checkout -b stable 3.47.5
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - name: Dependencias Android
+        run: |
+          flutter --version
+          flutter config --no-analytics
+          flutter precache --android
+          flutter pub get --enforce-lockfile
+      - name: Prueba de interfaz y modo demo
+        run: flutter test test/ocean_booking_ui_test.dart --dart-define=OCEAN_DEMO=true
+      - name: Identificar variante de demostración
+        shell: bash
+        run: |
+          sed -i 's/android:label="ocean_spa"/android:label="Ocean Demo"/' android/app/src/main/AndroidManifest.xml
+          grep -F 'android:label="Ocean Demo"' android/app/src/main/AndroidManifest.xml
+      - name: Compilar APK
+        run: flutter build apk --release --dart-define=OCEAN_DEMO=true
+      - name: Validar firma e integridad
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          cp build/app/outputs/flutter-apk/app-release.apk dist/Ocean-Demo.apk
+          signer="$(find "${ANDROID_HOME}/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
+          test -n "$signer"
+          "$signer" verify --verbose dist/Ocean-Demo.apk
+          unzip -tq dist/Ocean-Demo.apk
+          cd dist
+          sha256sum Ocean-Demo.apk > SHA256SUMS.txt
+      - name: Subir APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ocean-Demo-Android-v2
+          path: |
+            dist/Ocean-Demo.apk
+            dist/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 90
