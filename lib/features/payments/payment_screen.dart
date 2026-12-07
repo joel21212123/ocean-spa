@@ -10,6 +10,9 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/network/api_config.dart';
 import '../../core/widgets/ocean_web_booking.dart';
 
+// La variante de presentación no puede iniciar pagos electrónicos.
+const oceanDemo = bool.fromEnvironment('OCEAN_DEMO', defaultValue: false);
+
 String paymentMoney(dynamic cents) => cents == null
     ? 'Por cotizar'
     : 'S/ ${((cents as num) / 100).toStringAsFixed(2)}';
@@ -43,141 +46,15 @@ class PaymentChoice extends StatefulWidget {
 }
 
 class _PaymentChoiceState extends State<PaymentChoice> {
-  final _pages = PageController(viewportFraction: .9);
   int _index = 0;
-  @override
-  void dispose() {
-    _pages.dispose();
-    super.dispose();
-  }
 
   @override
-  Widget build(BuildContext context) {
-    if (kIsWeb) {
-      return OceanWebPaymentOptions(
-        selectedIndex: _index,
-        onSelected: (index) => setState(() => _index = index),
-        onContinue: () => widget.onSelected(_index == 1),
-      );
-    }
-    return Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      const Padding(
-        padding: EdgeInsets.fromLTRB(24, 24, 24, 8),
-        child: Text(
-          'A tu manera.',
-          style: TextStyle(fontSize: 32, fontWeight: FontWeight.w600),
-        ),
-      ),
-      const Padding(
-        padding: EdgeInsets.symmetric(horizontal: 24),
-        child: Text(
-          'Elige cómo quieres pagar tu visita. Desliza o pulsa una opción.',
-        ),
-      ),
-      const SizedBox(height: 24),
-      SizedBox(
-        height: 300,
-        child: PageView.builder(
-          controller: _pages,
-          itemCount: 2,
-          onPageChanged: (v) => setState(() => _index = v),
-          itemBuilder: (context, i) => Semantics(
-            selected: _index == i,
-            child: Container(
-              margin: const EdgeInsets.symmetric(horizontal: 8),
-              padding: const EdgeInsets.all(26),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(32),
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: i == 0
-                      ? [const Color(0xFFF2EAF0), const Color(0xFFE2D0DE)]
-                      : [const Color(0xFF482344), const Color(0xFF251126)],
-                ),
-              ),
-              child: DefaultTextStyle(
-                style: TextStyle(
-                  color: i == 0 ? const Color(0xFF2B162D) : Colors.white,
-                  fontSize: 16,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(
-                      i == 0
-                          ? Icons.storefront_outlined
-                          : Icons.credit_card_outlined,
-                      size: 38,
-                      color: i == 0 ? const Color(0xFF76546F) : Colors.white,
-                    ),
-                    const Spacer(),
-                    Text(
-                      i == 0 ? 'Pagar en el local' : 'Pagar ahora',
-                      style: const TextStyle(
-                        fontSize: 28,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      i == 0
-                          ? 'Confirma tu horario. Paga cuando visites Ocean.'
-                          : 'Tarjeta o Yape mediante Culqi. Revisa el total antes de pagar.',
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      i == 0 ? 'HOY · S/ 0.00' : 'PAGO ONLINE',
-                      style: const TextStyle(fontSize: 12, letterSpacing: 2),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-      const SizedBox(height: 16),
-      Wrap(
-        alignment: WrapAlignment.center,
-        runSpacing: 8,
-        children: List.generate(
-          2,
-          (i) => Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: ChoiceChip(
-              label: Text(i == 0 ? 'En el local' : 'Pagar ahora'),
-              selected: _index == i,
-              onSelected: (_) {
-                if (!_pages.hasClients) {
-                  return;
-                }
-                if (MediaQuery.of(context).disableAnimations) {
-                  _pages.jumpToPage(i);
-                } else {
-                  _pages.animateToPage(
-                    i,
-                    duration: const Duration(milliseconds: 250),
-                    curve: Curves.easeOut,
-                  );
-                }
-              },
-            ),
-          ),
-        ),
-      ),
-      Padding(
-        padding: const EdgeInsets.all(24),
-        child: FilledButton(
-          onPressed: () => widget.onSelected(_index == 1),
-          child: const Text('Revisar mi reserva'),
-        ),
-      ),
-    ],
+  Widget build(BuildContext context) => OceanBookingPaymentOptions(
+    selectedIndex: oceanDemo ? 0 : _index,
+    allowOnline: !oceanDemo,
+    onSelected: (index) => setState(() => _index = oceanDemo ? 0 : index),
+    onContinue: () => widget.onSelected(!oceanDemo && _index == 1),
   );
-  }
 }
 
 class PaymentScreen extends StatefulWidget {
@@ -223,6 +100,9 @@ class _PaymentScreenState extends State<PaymentScreen>
     bool post = false,
     Map<String, dynamic>? body,
   }) async {
+    if (oceanDemo && post && path.endsWith('/checkout')) {
+      throw StateError('El pago online está desactivado en la demo.');
+    }
     final user = FirebaseAuth.instance.currentUser;
     if (user == null || user.uid != _uid) {
       throw StateError('Tu sesion cambio. Vuelve a iniciar sesion.');
@@ -294,7 +174,7 @@ class _PaymentScreenState extends State<PaymentScreen>
   }
 
   Future<void> _open() async {
-    if (_busy) {
+    if (oceanDemo || _busy) {
       return;
     }
     setState(() {
@@ -343,7 +223,7 @@ class _PaymentScreenState extends State<PaymentScreen>
 
   Future<void> _launchPreparedCheckout() async {
     final uri = _checkoutUri;
-    if (uri == null ||
+    if (oceanDemo || uri == null ||
         _busy ||
         FirebaseAuth.instance.currentUser?.uid != _uid) {
       return;
@@ -446,7 +326,12 @@ class _PaymentScreenState extends State<PaymentScreen>
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
               ),
-            if (!paid &&
+            if (oceanDemo)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 12),
+                child: Text('Demostración: el pago online está desactivado. No se realizan cargos.'),
+              ),
+            if (!oceanDemo && !paid &&
                 s != null &&
                 s['status'] == 'confirmed' &&
                 ![
