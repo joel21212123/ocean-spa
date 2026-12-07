@@ -7,6 +7,7 @@ import '../../../../core/layout/adaptive_content.dart';
 import '../../../../core/layout/ocean_web_layout.dart';
 import '../../../../core/widgets/ocean_welcome_art.dart';
 import '../animations/login_animation.dart';
+import '../animations/ocean_web_entrance.dart';
 import '../widgets/login_form.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -35,6 +36,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   bool _showForm = false;
   VoidCallback get onSignUp => widget.onSignUp;
   VoidCallback get onRecover => widget.onRecover;
+
+  Widget _loginEntrance({required Widget child}) => kIsWeb
+      ? OceanWebEntrance(child: child)
+      : LoginAnimation(child: child);
   // Distribuye el contenido con desplazamiento al aparecer el teclado.
   // Observa el acceso y abre el destino correspondiente.
   @override
@@ -72,7 +77,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   children: [
                     Expanded(
                       flex: 11,
-                      child: Container(
+                      child: OceanWebEntrance(
+                        fromOffset: const Offset(-28, 10),
+                        child: Container(
                         padding: const EdgeInsets.all(32),
                         decoration: BoxDecoration(
                           gradient: const LinearGradient(
@@ -118,11 +125,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           ],
                         ),
                       ),
+                      ),
                     ),
                     const SizedBox(width: 32),
                     Expanded(
                       flex: 9,
-                      child: Card(
+                      child: OceanWebEntrance(
+                        delayFraction: .22,
+                        fromOffset: const Offset(28, 12),
+                        child: Card(
                         margin: EdgeInsets.zero,
                         child: Padding(
                           padding: const EdgeInsets.all(32),
@@ -168,6 +179,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           ),
                         ),
                       ),
+                      ),
                     ),
                   ],
                 ),
@@ -185,7 +197,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               padding: const EdgeInsets.fromLTRB(24, 20, 24, 32),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 440),
-                child: LoginAnimation(
+                child: _loginEntrance(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -248,7 +260,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       body: AdaptiveContent(
         child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(vertical: 24),
-          child: LoginAnimation(
+          child: _loginEntrance(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
