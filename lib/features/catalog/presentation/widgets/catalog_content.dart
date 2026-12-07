@@ -11,6 +11,9 @@ import 'service_availability.dart';
 import 'service_gallery.dart';
 import 'booking_summary.dart';
 
+// Solo para capturas aisladas; esta rama nunca se despliega.
+const _visualPreview = bool.fromEnvironment('OCEAN_VISUAL_PREVIEW');
+
 const _ink = Color(0xFF362637);
 const _muted = Color(0xFF776D78);
 const _accent = Color(0xFF76546F);
@@ -86,7 +89,7 @@ class _CatalogContentState extends ConsumerState<CatalogContent> {
   @override
   Widget build(BuildContext context) {
     final catalog = ref.watch(catalogProvider);
-    final userId = FirebaseAuth.instance.currentUser?.uid;
+    final userId = _visualPreview ? null : FirebaseAuth.instance.currentUser?.uid;
     final favorites = userId == null
         ? const AsyncData<Set<String>>(<String>{})
         : ref.watch(favoritesProvider(userId));
@@ -455,6 +458,11 @@ class _FavoriteButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (_visualPreview) {
+      return const Material(color: Colors.white, shape: CircleBorder(), child: Padding(
+        padding: EdgeInsets.all(12), child: Icon(Icons.favorite_border_rounded, color: _accent, size: 22),
+      ));
+    }
     final userId = FirebaseAuth.instance.currentUser?.uid;
 
     if (userId == null) {
@@ -765,3 +773,6 @@ class _EmptyMessage extends StatelessWidget {
     );
   }
 }
+
+// Permite fotografiar el detalle real con datos de ejemplo en esta rama.
+Widget oceanVisualPreviewService(CatalogItem item) => _ServiceScreen(item: item);
