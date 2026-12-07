@@ -50,31 +50,40 @@ class _BookingSummaryScreenState extends ConsumerState<BookingSummaryScreen> {
         ) ??
         false;
 
+    final horizontalInset = ((MediaQuery.sizeOf(context).width - 780) / 2)
+        .clamp(20.0, double.infinity).toDouble();
     return Scaffold(
       backgroundColor: const Color(0xFFFFFCFA),
       appBar: AppBar(
         title: Text(
           _online == null && !item.isQuote
-              ? 'Como quieres pagar'
-              : 'Revisa tu seleccion',
+              ? 'Método de pago'
+              : 'Revisa tu reserva',
         ),
       ),
       body: SafeArea(
         child: _online == null && !item.isQuote
             ? SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(horizontalInset, 20, horizontalInset, 32),
                 child: PaymentChoice(
                   onSelected: (value) => setState(() => _online = value),
                 ),
               )
             : ListView(
-                padding: const EdgeInsets.all(20),
+                padding: EdgeInsets.fromLTRB(horizontalInset, 20, horizontalInset, 32),
                 children: [
+                  const Text('REVISIÓN FINAL', style: TextStyle(
+                    color: Color(0xFF76546F), fontSize: 11, letterSpacing: 1.4, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 8),
                   Text(
                     item.name,
                     style: Theme.of(context).textTheme.headlineSmall,
                   ),
                   const SizedBox(height: 8),
                   Text(item.category),
+                  const SizedBox(height: 8),
+                  const Text('Comprueba los datos de tu cita antes de confirmarla.',
+                    style: TextStyle(color: Color(0xFF776D78), height: 1.5)),
                   if (item.description.trim().isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 12),
@@ -85,7 +94,7 @@ class _BookingSummaryScreenState extends ConsumerState<BookingSummaryScreen> {
                       padding: const EdgeInsets.only(top: 12),
                       child: Text(
                         _online == true
-                            ? 'Pago online: revisaras el total final antes del cobro.'
+                            ? 'Pago online: revisarás el total final antes del cobro.'
                             : 'Pagas hoy S/ 0.00. El importe se paga en el local.',
                       ),
                     ),
