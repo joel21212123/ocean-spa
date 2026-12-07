@@ -7,7 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../../core/network/api_config.dart';
+import '../../core/network/api_config.dart';
 
 String paymentMoney(dynamic cents) => cents == null
     ? 'Por cotizar'
