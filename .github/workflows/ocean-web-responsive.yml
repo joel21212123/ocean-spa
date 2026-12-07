@@ -1,0 +1,51 @@
+name: Ocean Web - validación responsive
+
+on:
+  push:
+    branches: [web/mejora-responsive]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ocean-web-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Flutter 3.47.5
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init "$RUNNER_TEMP/flutter"
+          git -C "$RUNNER_TEMP/flutter" remote add origin https://github.com/flutter/flutter.git
+          git -C "$RUNNER_TEMP/flutter" fetch --depth=1 origin refs/tags/3.47.5:refs/tags/3.47.5
+          git -C "$RUNNER_TEMP/flutter" checkout -b stable 3.47.5
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - name: Dependencias
+        run: |
+          flutter --version
+          flutter config --no-analytics
+          flutter precache --web
+          flutter pub get --enforce-lockfile
+      - name: Pruebas responsive
+        run: flutter test test/ocean_web_layout_test.dart
+      - name: Compilación web
+        run: flutter build web --release
+      - name: Verificación de salida
+        run: |
+          test -s build/web/index.html
+          test -s build/web/main.dart.js
+          test -s build/web/flutter_bootstrap.js
+      - name: Guardar compilación web
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ocean-Web-Responsive
+          path: build/web/
+          if-no-files-found: error
+          retention-days: 90
