@@ -31,7 +31,7 @@ final _items = <CatalogItem>[
     description: '', minutes: 40, priceCents: 3500, isQuote: false, imageUrl: _nails),
   CatalogItem(id: 'visual-6', name: 'Cuidado de uñas', category: 'Manicura',
     description: '', minutes: 50, priceCents: 4500, isQuote: false, imageUrl: _nails),
-  CatalogItem(id: 'visual-7', name: 'Cuidado facial', category: 'Bienestar',
+  CatalogItem(id: 'visual-7', name: 'Cuidado facial', category: 'Spa y bienestar',
     description: '', minutes: 60, priceCents: 7000, isQuote: false, imageUrl: _spa),
 ];
 
