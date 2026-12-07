@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 /// Encabezado de un paso. La numeración orienta sin modificar la reserva.
-class OceanWebStepHeading extends StatelessWidget {
-  const OceanWebStepHeading({required this.number, required this.title, super.key});
+class OceanBookingStepHeading extends StatelessWidget {
+  const OceanBookingStepHeading({required this.number, required this.title, super.key});
 
   final int number;
   final String title;
@@ -34,17 +34,19 @@ class OceanWebStepHeading extends StatelessWidget {
 }
 
 /// Muestra simultáneamente las opciones reales de pago. No ejecuta cobros.
-class OceanWebPaymentOptions extends StatelessWidget {
-  const OceanWebPaymentOptions({
+class OceanBookingPaymentOptions extends StatelessWidget {
+  const OceanBookingPaymentOptions({
     required this.selectedIndex,
     required this.onSelected,
     required this.onContinue,
+    this.allowOnline = true,
     super.key,
   });
 
   final int selectedIndex;
   final ValueChanged<int> onSelected;
   final VoidCallback onContinue;
+  final bool allowOnline;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -72,7 +74,7 @@ class OceanWebPaymentOptions extends StatelessWidget {
             description: 'Confirma tu horario y paga al asistir al establecimiento.',
             caption: 'HOY · S/ 0.00',
           ),
-          _PaymentOption(
+          if (allowOnline) _PaymentOption(
             selected: selectedIndex == 1,
             onTap: () => onSelected(1),
             icon: Icons.credit_card_outlined,
@@ -81,6 +83,9 @@ class OceanWebPaymentOptions extends StatelessWidget {
             caption: 'PAGO ELECTRÓNICO',
           ),
         ];
+        if (options.length == 1) {
+          return options.single;
+        }
         if (box.maxWidth >= 650) {
           return IntrinsicHeight(
             child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -96,6 +101,11 @@ class OceanWebPaymentOptions extends StatelessWidget {
           options[1],
         ]);
       }),
+      if (!allowOnline) ...[
+        const SizedBox(height: 12),
+        const Text('Modo de demostración · No se realizan cobros online.',
+          style: TextStyle(color: Color(0xFF776D78), fontSize: 13)),
+      ],
       const SizedBox(height: 24),
       FilledButton.icon(
         onPressed: onContinue,
