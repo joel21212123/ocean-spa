@@ -96,7 +96,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             ),
                             SizedBox(height: 24),
                             Text(
-                              'Belleza que se siente.\\nTiempo para ti.',
+                              'Belleza que se siente.\nTiempo para ti.',
                               style: TextStyle(
                                 fontFamily: 'serif',
                                 fontSize: 44,
