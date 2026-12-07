@@ -8,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/network/api_config.dart';
+import '../../core/widgets/ocean_web_booking.dart';
 
 String paymentMoney(dynamic cents) => cents == null
     ? 'Por cotizar'
@@ -51,7 +52,15 @@ class _PaymentChoiceState extends State<PaymentChoice> {
   }
 
   @override
-  Widget build(BuildContext context) => Column(
+  Widget build(BuildContext context) {
+    if (kIsWeb) {
+      return OceanWebPaymentOptions(
+        selectedIndex: _index,
+        onSelected: (index) => setState(() => _index = index),
+        onContinue: () => widget.onSelected(_index == 1),
+      );
+    }
+    return Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       const Padding(
@@ -168,6 +177,7 @@ class _PaymentChoiceState extends State<PaymentChoice> {
       ),
     ],
   );
+  }
 }
 
 class PaymentScreen extends StatefulWidget {
