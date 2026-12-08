@@ -17,16 +17,16 @@ enum AppointmentFilter {
     final status = row['status'];
     final payment = row['payment'] as Map? ?? const {};
     final paid = payment['paid'] == true;
-    final review = payment['disputed'] == true ||
+    final needsReview = payment['disputed'] == true ||
         ['processing', 'unknown', 'challenge'].contains(payment['attemptState']);
     return switch (this) {
       all => true,
-      confirmed => status == 'confirmed' && !paid && !review,
+      confirmed => status == 'confirmed' && !paid && !needsReview,
       pendingQuote => status == 'pending_quote',
-      localPaid => paid && !review && payment['provider'] == 'local',
-      onlinePaid => paid && !review && payment['provider'] != null && payment['provider'] != 'local',
-      pendingPayment => ['confirmed', 'pending_payment', 'completed'].contains(status) && !paid && !review,
-      review => review,
+      localPaid => paid && !needsReview && payment['provider'] == 'local',
+      onlinePaid => paid && !needsReview && payment['provider'] != null && payment['provider'] != 'local',
+      pendingPayment => ['confirmed', 'pending_payment', 'completed'].contains(status) && !paid && !needsReview,
+      AppointmentFilter.review => needsReview,
       cancelled => status == 'cancelled',
       completed => status == 'completed',
       expired => status == 'expired',

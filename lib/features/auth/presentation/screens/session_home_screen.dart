@@ -5,6 +5,8 @@ import '../../../../core/layout/ocean_web_layout.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import '../../../admin/presentation/admin_services_screen.dart';
+import '../../../admin/operators/operator_panel.dart';
+import '../../../reminders/notification_center.dart';
 import '../../../appointments/presentation/appointments_screen.dart';
 import '../../../reminders/appointment_reminders.dart';
 import '../../../cart/cart_screen.dart';
@@ -184,6 +186,17 @@ class _SessionHomeScreenState extends ConsumerState<SessionHomeScreen> {
           ],
           const Divider(height: 28),
           const AdminEntry(),
+          if (oceanOperatorRoles) ...[
+            const OperatorEntry(),
+            if (user != null) ExpansionTile(
+              tilePadding:EdgeInsets.zero,
+              title:const Text('Identificador de mi cuenta'),
+              subtitle:const Text('Para vincular una cuenta de trabajador'),
+              children:[SelectableText(user.uid)],
+            ),
+          ],
+          if (oceanNotificationCenter) const NotificationCenterEntry(),
+
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.event_note_outlined),
@@ -243,7 +256,7 @@ class _SessionHomeScreenState extends ConsumerState<SessionHomeScreen> {
                 backgroundColor: const Color(0xFFFFFCFA),
                 surfaceTintColor: Colors.transparent,
                 titleSpacing: 20,
-                actions: [if (showNavigation) const OceanCartButton()],
+                actions: [if (showNavigation && oceanNotificationCenter) const NotificationCenterButton(),if (showNavigation) const OceanCartButton()],
                 title: Row(
                   children: [
                     Image.asset(
@@ -379,3 +392,4 @@ class _SessionHomeScreenState extends ConsumerState<SessionHomeScreen> {
     );
   }
 }
+

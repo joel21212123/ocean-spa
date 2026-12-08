@@ -12,6 +12,7 @@ import '../../appointments/presentation/appointments_screen.dart';
 import 'admin_agenda.dart';
 import 'admin_photos.dart';
 import '../promotions/admin_campaign_screen.dart';
+import '../operators/operator_panel.dart';
 import '../../catalog/presentation/controllers/ctrl_catalog.dart';
 
 class AdminEntry extends ConsumerWidget {
@@ -608,6 +609,18 @@ class _AdminDashboard extends ConsumerWidget {
                           'Especialistas, turnos y días no disponibles.',
                           const AdminAgendaButton(),
                         ),
+                        if (oceanOperatorRoles && role == 'owner')
+                          _section(
+                            Icons.badge_outlined,
+                            'Perfiles operativos',
+                            'Asignar recepción y especialistas con permisos limitados.',
+                            OutlinedButton.icon(
+                              onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(
+                                builder:(_)=>const OperatorAdminScreen())),
+                              icon:const Icon(Icons.manage_accounts_outlined),
+                              label:const Text('Gestionar perfiles'),
+                            ),
+                          ),
                         _section(
                           Icons.campaign_outlined,
                           'Promociones y temporadas',
@@ -662,3 +675,4 @@ class _AdminDashboard extends ConsumerWidget {
     ),
   );
 }
+
