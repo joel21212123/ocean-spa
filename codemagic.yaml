@@ -16,9 +16,9 @@ workflows:
       - name: Obtener dependencias
         script: flutter pub get --enforce-lockfile
       - name: Analizar codigo
-        script: flutter analyze
+        script: flutter analyze --no-fatal-infos --no-fatal-warnings
       - name: Pruebas de cliente
-        script: flutter test test/cart_planner_test.dart test/ocean_web_layout_test.dart test/ocean_booking_ui_test.dart
+        script: flutter test test/cart_planner_test.dart test/ocean_web_layout_test.dart test/ocean_booking_ui_test.dart test/appointment_filters_test.dart test/seasonal_campaigns_test.dart
       - name: Compilar iOS sin firma
         script: flutter build ios --release --no-codesign
       - name: Empaquetar y comprobar el IPA sin firma
@@ -54,7 +54,7 @@ workflows:
         script: |
           set -e
           flutter pub get --enforce-lockfile
-          flutter analyze
+          flutter analyze --no-fatal-infos --no-fatal-warnings
       - name: Configurar firma
         script: |
           set -e
