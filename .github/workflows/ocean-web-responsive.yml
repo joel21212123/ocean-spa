@@ -13,7 +13,7 @@ permissions:
 
 concurrency:
   group: ocean-web-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/review/ocean-carrito-notificaciones' }}
 
 jobs:
   web:
@@ -55,6 +55,28 @@ jobs:
           path: build/web/
           if-no-files-found: error
           retention-days: 90
+
+      - name: Compilación web con mejoras de revisión
+        if: github.ref == 'refs/heads/review/ocean-carrito-notificaciones'
+        run: |
+          flutter build web --release \
+            --dart-define=OCEAN_GROUP_BOOKING=true \
+            --dart-define=OCEAN_GROUP_RECEIPTS=true \
+            --dart-define=OCEAN_PROFILE_PREFERENCES=true \
+            --dart-define=OCEAN_CAMPAIGN_DRAFTS=true \
+            --dart-define=OCEAN_CAMPAIGN_PUBLISH=true \
+            --dart-define=OCEAN_OPERATOR_ROLES=true \
+            --dart-define=OCEAN_NOTIFICATION_CENTER=true \
+            --dart-define=OCEAN_AVAILABILITY_WATCHES=true
+          test -s build/web/main.dart.js
+      - name: Guardar preview web (requiere migraciones Ocean)
+        if: github.ref == 'refs/heads/review/ocean-carrito-notificaciones'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ocean-Web-Review-Features-NO-PRODUCCION
+          path: build/web/
+          if-no-files-found: error
+          retention-days: 30
 
   android:
     runs-on: ubuntu-latest

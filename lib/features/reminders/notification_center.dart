@@ -10,6 +10,20 @@ import '../auth/presentation/controllers/ctrl_api_session.dart';
 
 const oceanNotificationCenter = bool.fromEnvironment('OCEAN_PROFILE_PREFERENCES') &&
     bool.fromEnvironment('OCEAN_NOTIFICATION_CENTER');
+const oceanAvailabilityWatches=oceanNotificationCenter &&
+    bool.fromEnvironment('OCEAN_AVAILABILITY_WATCHES');
+
+final oceanWatchListProvider=FutureProvider.autoDispose<List<Map<String,dynamic>>>((ref)async{
+  if(!oceanAvailabilityWatches)return [];
+  final uid=ref.watch(bookingIdentityProvider).asData?.value;
+  if(uid==null)return [];
+  await ref.watch(apiSessionProvider.future);
+  if(FirebaseAuth.instance.currentUser?.uid!=uid)throw StateError('La sesión cambió.');
+  final result=await Supabase.instance.client.rpc('ocean_watch_list').timeout(const Duration(seconds:20));
+  if(FirebaseAuth.instance.currentUser?.uid!=uid)throw StateError('La sesión cambió.');
+  return (result as List).map((r)=>Map<String,dynamic>.from(r as Map)).toList();
+});
+
 
 final oceanNoticeProvider=FutureProvider.autoDispose<List<Map<String,dynamic>>>((ref) async{
   if(!oceanNotificationCenter)return [];
@@ -65,6 +79,18 @@ class _NoticeState extends ConsumerState<NotificationCenterScreen>{
       if(mounted&&_identity)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('No pudimos actualizar este aviso. Reintenta.')));
     }finally{if(mounted)setState(()=>_loading.remove(key));}
   }
+  Future<void> _cancelWatch(String id) async {
+    if(!_identity||_loading.contains(id))return;
+    setState(()=>_loading.add(id));
+    try{
+      await ref.read(apiSessionProvider.future);
+      if(!mounted||!_identity)return;
+      await Supabase.instance.client.rpc('ocean_watch_cancel',params:{'p_watch':id}).timeout(const Duration(seconds:20));
+      if(mounted&&_identity){ref.invalidate(oceanWatchListProvider);ref.invalidate(oceanNoticeProvider);}
+    }catch(_){
+      if(mounted&&_identity)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('No pudimos retirar el aviso. Reintenta.')));
+    }finally{if(mounted)setState(()=>_loading.remove(id));}
+  }
   @override Widget build(BuildContext context){
     final notices=ref.watch(oceanNoticeProvider);
     return Scaffold(appBar:AppBar(title:const Text('Avisos de Ocean'),actions:[
@@ -82,16 +108,32 @@ class _NoticeState extends ConsumerState<NotificationCenterScreen>{
             for(final r in rows)Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(
               crossAxisAlignment:CrossAxisAlignment.start,children:[
                 ListTile(contentPadding:EdgeInsets.zero,
-                  leading:Icon(r['kind']=='promotion'?Icons.local_offer_outlined:r['kind']=='change'?Icons.event_busy_outlined:Icons.event_available),
+                  leading:Icon(r['kind']=='promotion'?Icons.local_offer_outlined:r['kind']=='change'?Icons.event_busy_outlined:r['kind']=='availability'?Icons.calendar_month_outlined:Icons.event_available),
                   title:Text(r['title'] as String,style:TextStyle(fontWeight:r['is_read']==true?FontWeight.normal:FontWeight.bold)),
                   subtitle:Text(r['body'] as String),
                   trailing:r['is_read']==true?const Icon(Icons.check):const Icon(Icons.circle,size:9)),
                 Wrap(spacing:8,children:[
-                  if(r['kind']!='promotion')TextButton(onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>const AppointmentsScreen())),child:const Text('Mis citas')),
-                  if(r['kind']=='promotion')TextButton(onPressed:()=>Navigator.pop(context),child:const Text('Volver a Ocean')),
+                  if(r['kind']=='appointment'||r['kind']=='change')TextButton(onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>const AppointmentsScreen())),child:const Text('Mis citas')),
+                  if(r['kind']=='promotion'||r['kind']=='availability')TextButton(onPressed:()=>Navigator.pop(context),child:const Text('Volver a Ocean')),
                   if(r['is_read']!=true)TextButton(onPressed:_loading.contains(r['notice_key'])?null:()=>_read(r['notice_key'] as String),child:const Text('Marcar leído')),
                 ])
               ]))),
+            if(oceanAvailabilityWatches) ...[
+              const Divider(height:32),
+              Text('Horarios que estoy observando',style:Theme.of(context).textTheme.titleLarge),
+              const Text('Hasta cinco avisos de disponibilidad por cuenta. Se comprueba al abrir Ocean; no garantiza turnos.'),
+              ref.watch(oceanWatchListProvider).when(
+                loading:()=>const LinearProgressIndicator(),
+                error:(e,s)=>TextButton(onPressed:()=>ref.invalidate(oceanWatchListProvider),child:const Text('Reintentar horarios observados')),
+                data:(watches)=>watches.isEmpty?const Text('No has guardado avisos de horarios.'):Column(children:[
+                  for(final watch in watches)Card(child:ListTile(
+                    title:Text(watch['service'] as String),
+                    subtitle:Text('${watch['day']} · ${watch['specialist']??'Cualquier especialista'}'),
+                    trailing:IconButton(tooltip:'Retirar aviso',onPressed:_loading.contains(watch['id'])?null:()=>_cancelWatch(watch['id'] as String),icon:const Icon(Icons.delete_outline)),
+                  )),
+                ]),
+              ),
+            ],
           ])))),
     );
   }

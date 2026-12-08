@@ -12,6 +12,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'dart:async';
 
 import '../../../auth/presentation/controllers/ctrl_api_session.dart';
+import '../../../reminders/notification_center.dart';
 
 typedef AvailabilityRequest = ({String serviceId, String date, String userId});
 
@@ -104,6 +105,7 @@ class _ServiceAvailabilityState extends ConsumerState<ServiceAvailability>
   String? _selectedTime;
   String? _notice;
   bool _watchSlots = false;
+  bool _savingWatch = false;
   String? _watchSpecialist;
   Set<String>? _lastWatchedSlots;
   int _visibleCount = 6;
@@ -310,6 +312,27 @@ class _ServiceAvailabilityState extends ConsumerState<ServiceAvailability>
     }
   }
 
+  Future<void> _saveWatch(String uid) async {
+    if (_savingWatch || FirebaseAuth.instance.currentUser?.uid != uid) return;
+    final date=_dateKey(_date);
+    final specialist=_selectedSpecialist;
+    setState(()=>_savingWatch=true);
+    try {
+      await ref.read(apiSessionProvider.future);
+      if(!mounted || FirebaseAuth.instance.currentUser?.uid!=uid)return;
+      await Supabase.instance.client.rpc('ocean_watch_availability',params:{
+        'p_service':widget.serviceId,'p_day':date,'p_specialist':specialist,
+      }).timeout(const Duration(seconds:25));
+      if(mounted && FirebaseAuth.instance.currentUser?.uid==uid){
+        ref.invalidate(oceanWatchListProvider);
+        ref.invalidate(oceanNoticeProvider);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Aviso guardado para $date. Consulta Centro de avisos cuando vuelvas a Ocean.')));
+      }
+    }catch(e){
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e is PostgrestException && e.code=='22023'?e.message:'No pudimos guardar el aviso. Reintentar no duplica la suscripción.')));
+    }finally{if(mounted)setState(()=>_savingWatch=false);}
+  }
+
   @override
   Widget build(BuildContext context) {
     final userId = FirebaseAuth.instance.currentUser?.uid;
@@ -412,6 +435,15 @@ class _ServiceAvailabilityState extends ConsumerState<ServiceAvailability>
           data: (slots) =>
               _buildOptions(slots, updating: availability.isLoading),
         ),
+        if (oceanAvailabilityWatches) ...[
+          const SizedBox(height:12),
+          OutlinedButton.icon(
+            onPressed:_savingWatch || availability.asData==null?null:()=>_saveWatch(userId),
+            icon:const Icon(Icons.notifications_active_outlined),
+            label:Text(_savingWatch?'Guardando aviso…':_selectedSpecialist==null?'Guardar aviso de nuevos horarios':'Guardar aviso de este especialista'),
+          ),
+          const Text('Ocean comprobará posibles nuevos horarios al abrir la aplicación. Puedes retirar tus avisos en el Centro de avisos. No reserva el turno.',style:TextStyle(color:_muted,fontSize:12)),
+        ],
       ],
     );
   }
@@ -633,3 +665,4 @@ class _ServiceAvailabilityState extends ConsumerState<ServiceAvailability>
     );
   }
 }
+
