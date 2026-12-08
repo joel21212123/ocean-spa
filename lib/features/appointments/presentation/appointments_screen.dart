@@ -1,4 +1,5 @@
 import '../../payments/payment_screen.dart';
+import '../../cart/group_receipt_screen.dart';
 import 'dart:async';
 import 'appointment_filters.dart';
 import '../../reminders/appointment_reminders.dart';
@@ -505,6 +506,18 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen> {
               '${status == 'pending_quote' ? 'Cotizacion' : 'Importe de la cita'}: ${appointmentMoney(row['total_cents'])}',
             ),
             if (managed) Text(paymentLabel(payment)),
+            if (managed && oceanGroupReceipts)
+              TextButton.icon(
+                onPressed: _busy ? null : () async {
+                  await Navigator.of(context).push<void>(MaterialPageRoute(
+                    builder: (_) => GroupReceiptScreen(
+                      appointmentId: row['id'] as String, admin: widget.admin),
+                  ));
+                  if (mounted) _reload();
+                },
+                icon: const Icon(Icons.receipt_long_outlined),
+                label: const Text('Consultar visita agrupada'),
+              ),
             if (!widget.admin && status == 'confirmed' && future) ...[
               if (DateTime.parse(row['starts_at'] as String).difference(DateTime.now()) <= const Duration(hours: 1))
                 const Text('Tu cita se acerca. Revisa el horario y llega con anticipación.'),
@@ -646,3 +659,4 @@ class _QuoteDialogState extends State<_QuoteDialog> {
     ],
   );
 }
+

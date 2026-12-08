@@ -22,3 +22,12 @@ En Codemagic selecciona Ocean, rama de revisión y flujo `ocean-ios-check` para 
 Flutter analyze, pruebas del planificador, filtros, campañas, UI y regresión de autenticación, Android, iOS y web. Verificar cuenta sin permisos, administrador, dos cuentas de cliente, sesión cambiada, error de red y reintento. Verificar horarios de Perú, suma de precios, total de pago calculado en servidor, y no confundir prueba con cobro real. No usar los borradores SQL de Ocean en SeguridadConVision.
 
 La migración y el plan de integración están en `ocean-api/sql/review_20261207` (rama del mismo nombre). Conectar con el proyecto correcto antes de ejecutar.
+
+## Segunda iteración de revisión (08/12/2026)
+
+- Nueva RPC de disponibilidad del carrito, con cuadrícula común de 5 minutos (1 si una duración no es múltiplo de 5) y respuesta JSON única. Conserva la consulta individual. La sede, turnos, ausencias, citas y precios vuelven a comprobarse al confirmar.
+- Ranking agregado de servicios más solicitados (90 días, confirmados/atendidos), selección de sugerencias, publicación explícita de borradores y clonación para otra temporada. La vista previa usa el mismo redondeo entero que la BD.
+- Resumen del pedido agrupado: subtotal, descuentos, total de servidor, estado de cada cita y recibo interno. El administrador puede registrar un pago conjunto realmente recibido en local. Se verifica que no haya pagos o intentos incompatibles, y se registra todo en una transacción. No es comprobante tributario ni cobra una tarjeta. El pago online conjunto permanece pendiente de integración y sandbox.
+- Flags condicionados: `OCEAN_GROUP_BOOKING=true` requiere 01 + 05; `OCEAN_GROUP_RECEIPTS=true` requiere además 06; `OCEAN_CAMPAIGN_DRAFTS=true` requiere 03; `OCEAN_CAMPAIGN_PUBLISH=true` requiere 04. Mantenerlos deshabilitados hasta aprobar pruebas.
+- Verificación de solo lectura en el PostgreSQL real: duraciones activas de precio fijo son múltiplos de 5. En una jornada **simulada** de 09:00 a 18:00, la cuadrícula permitió 92 combinaciones consecutivas de 40 y 45 minutos; no son horarios reales. Descuentos de 50% sobre 101 céntimos = 51 céntimos finales, de 15% sobre 999 = 850, coincidiendo con el servidor. No se ejecutaron reservas, descuentos ni cobros.
+- La ejecución GitHub Actions 47900885833 terminó en startup_failure sin jobs y el reintento devolvió 403. No se certifica compilación de esta revisión.

@@ -13,6 +13,8 @@ void main(){
   });
   test('descuento calcula céntimos y rechaza porcentaje inválido',(){
     expect(previewCampaignPrice(13000,20),10400);
+    expect(previewCampaignPrice(101,50),51);
+    expect(previewCampaignPrice(999,15),850);
     expect(()=>previewCampaignPrice(5000,100),throwsArgumentError);
   });
 }

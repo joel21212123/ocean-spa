@@ -32,5 +32,6 @@ List<SeasonalIdea> seasonalIdeas(DateTime peruToday) {
 /// Previsualización en céntimos: servidor debe decidir el precio definitivo.
 int previewCampaignPrice(int cents,int percent) {
   if (cents<0 || percent<1 || percent>90) throw ArgumentError('Precio o descuento inválido');
-  return ((cents*(100-percent))+50)~/100;
+  // book_service trunca el descuento, no redondea el precio final.
+  return cents - (cents*percent)~/100;
 }

@@ -6,6 +6,8 @@ import '../data/admin_catalog.dart';
 import 'seasonal_campaigns.dart';
 
 const oceanCampaignDrafts = bool.fromEnvironment('OCEAN_CAMPAIGN_DRAFTS');
+const oceanCampaignPublishing = oceanCampaignDrafts &&
+    bool.fromEnvironment('OCEAN_CAMPAIGN_PUBLISH');
 
 DateTime _today() {
   final now=DateTime.now().toUtc().subtract(const Duration(hours:5));
@@ -31,6 +33,7 @@ class _AdminCampaignState extends ConsumerState<AdminCampaignScreen> {
   final _title=TextEditingController();
   final _selected=<String>{};
   final _drafts=<Map<String,dynamic>>[];
+  final _popular=<Map<String,dynamic>>[];
   DateTime _from=_today(),_to=_today().add(const Duration(days:7));
   int _percent=10;
   bool _busy=false;
@@ -54,8 +57,9 @@ class _AdminCampaignState extends ConsumerState<AdminCampaignScreen> {
     setState((){_busy=true;_status=null;});
     try{
       if(oceanCampaignDrafts){
-        await Supabase.instance.client.from('ocean_campaign_drafts').insert({'created_by':_uid!,...snapshot})
-          .timeout(const Duration(seconds:20));
+        final inserted=await Supabase.instance.client.from('ocean_campaign_drafts').insert({'created_by':_uid!,...snapshot})
+          .select('id').single().timeout(const Duration(seconds:20));
+        snapshot['id']=inserted['id'];
       }
       if(mounted&&_identity)setState((){
         _drafts.insert(0,snapshot);
@@ -69,12 +73,61 @@ class _AdminCampaignState extends ConsumerState<AdminCampaignScreen> {
     setState(()=>_busy=true);
     try{
       final rows=await Supabase.instance.client.from('ocean_campaign_drafts')
-        .select('title,service_ids,discount_percent,starts_on,ends_on').order('created_at',ascending:false).limit(50)
+        .select(oceanCampaignPublishing
+          ? 'id,title,service_ids,discount_percent,starts_on,ends_on,published_promotion_id,published_at'
+          : 'id,title,service_ids,discount_percent,starts_on,ends_on').order('created_at',ascending:false).limit(50)
         .timeout(const Duration(seconds:20));
       if(mounted&&_identity)setState((){_drafts.clear();_drafts.addAll(rows);_status='Borradores recuperados.';});
     }catch(_){if(mounted)setState(()=>_status='No pudimos consultar los borradores.');}
     finally{if(mounted)setState(()=>_busy=false);}
   }
+  Future<void> _rank() async {
+    if (_busy || !_identity || !oceanCampaignPublishing ||
+        ref.read(adminRoleProvider).asData?.value == null) return;
+    setState(() {_busy=true;_status=null;});
+    try {
+      final value=await Supabase.instance.client.rpc('ocean_admin_popular_services',
+        params:{'p_days':90}).timeout(const Duration(seconds:20));
+      if(mounted && _identity) setState(() {
+        _popular.clear();
+        _popular.addAll((value as List).map((r)=>Map<String,dynamic>.from(r as Map)));
+        _status=_popular.isEmpty?'Todavía no hay citas confirmadas o atendidas en los últimos 90 días.':'Ranking actualizado con citas confirmadas y atendidas.';
+      });
+    } catch (_) {
+      if(mounted && _identity) setState(()=>_status='No pudimos consultar los servicios más solicitados.');
+    } finally {if(mounted) setState(()=>_busy=false);}
+  }
+
+  Future<void> _publish(Map<String,dynamic> draft) async {
+    final id=draft['id'];
+    if (_busy || !_identity || !oceanCampaignPublishing || id is! String ||
+        (draft['published_promotion_id']!=null || draft['published_at']!=null) ||
+        ref.read(adminRoleProvider).asData?.value==null) return;
+    final accept=await showDialog<bool>(context:context,builder:(context)=>AlertDialog(
+      title:const Text('Publicar promoción'),
+      content:Text('Publicar ${draft['title']} con ${draft['discount_percent']} % de descuento para ${(draft['service_ids'] as List).length} servicios, del ${draft['starts_on']} al ${draft['ends_on']} (hora de Perú). Se aplicará según las fechas y reglas de Ocean. No enviará avisos automáticamente.'),
+      actions:[
+        TextButton(onPressed:()=>Navigator.pop(context,false),child:const Text('Volver')),
+        FilledButton(onPressed:()=>Navigator.pop(context,true),child:const Text('Publicar')),
+      ]));
+    if(!mounted || !_identity || accept!=true || _busy ||
+       ref.read(adminRoleProvider).asData?.value==null)return;
+    setState((){_busy=true;_status=null;});
+    try{
+      final result=await Supabase.instance.client.rpc('ocean_publish_campaign',
+        params:{'p_draft':id}).timeout(const Duration(seconds:30));
+      if(result is! String || result.isEmpty)throw const FormatException('Promoción no confirmada');
+      if(mounted && _identity)setState((){
+        draft['published_promotion_id']=result;
+        draft['published_at']=DateTime.now().toUtc().toIso8601String();
+        _status='Promoción registrada. Se activará según el calendario indicado.';
+      });
+    }catch(e){
+      if(mounted && _identity)setState(()=>_status=e is PostgrestException && e.code=='22023'
+        ? e.message : 'No pudimos confirmar la publicación. Carga los borradores antes de reintentar; la misma solicitud no duplica promociones.');
+    }finally{if(mounted)setState(()=>_busy=false);}
+  }
+
   void _reuse(Map<String,dynamic> draft, Set<String> eligible){
     final oldFrom=DateTime.parse(draft['starts_on'] as String);
     final oldTo=DateTime.parse(draft['ends_on'] as String);
@@ -114,6 +167,18 @@ class _AdminCampaignState extends ConsumerState<AdminCampaignScreen> {
               for(final idea in seasonalIdeas(_today()))
                 Card(child:ListTile(leading:const Icon(Icons.event),title:Text(idea.name),subtitle:Text(_date(idea.eventDate)),
                   trailing:TextButton(onPressed:_busy?null:()=>_idea(idea),child:const Text('Usar')))),
+              if(oceanCampaignPublishing) ...[
+                const SizedBox(height:16),
+                Text('Servicios más solicitados',style:Theme.of(context).textTheme.titleLarge),
+                const Text('Últimos 90 días · citas confirmadas o atendidas. No utiliza datos demográficos.'),
+                OutlinedButton.icon(onPressed:_busy?null:_rank,icon:const Icon(Icons.trending_up),label:const Text('Consultar recomendaciones')),
+                for(final row in _popular.take(5))
+                  ListTile(title:Text(row['service_name'] as String),
+                    subtitle:Text('${row['booking_count']} citas'),
+                    trailing:TextButton(onPressed:_busy||!ids.contains(row['service_id'])?null:()=>setState(()=>_selected.add(row['service_id'] as String)),child:const Text('Añadir'))),
+                if(_popular.isNotEmpty)
+                  TextButton(onPressed:_busy?null:()=>setState(()=>_selected.addAll(_popular.take(3).map((r)=>r['service_id'] as String).where(ids.contains))),child:const Text('Incluir los 3 primeros')),
+              ],
               const SizedBox(height:20),
               TextField(controller:_title,enabled:!_busy,maxLength:100,decoration:const InputDecoration(labelText:'Nombre de campaña')),
               OutlinedButton.icon(onPressed:_busy?null:_dates,icon:const Icon(Icons.date_range),label:Text('${_date(_from)} al ${_date(_to)}')),
@@ -125,7 +190,7 @@ class _AdminCampaignState extends ConsumerState<AdminCampaignScreen> {
                 CheckboxListTile(value:_selected.contains(s['id']),title:Text(s['name'] as String),
                   subtitle:Text('${_money((s['price_cents'] as num).toInt())} → ${_money(previewCampaignPrice((s['price_cents'] as num).toInt(),_percent))} (estimación)'),
                   onChanged:_busy?null:(v)=>setState((){if(v==true){_selected.add(s['id'] as String);}else{_selected.remove(s['id']);}})),
-              const Text('Vista previa: los precios no cambian y no se envían avisos hasta validar el motor de promociones de Ocean.'),
+              Text(oceanCampaignPublishing?'Vista previa: el servidor elige el mayor descuento vigente aplicable. Guarda y publica para activar; los avisos todavía no se envían automáticamente.':'Vista previa: los precios no cambian y no se envían avisos hasta validar el motor de promociones de Ocean.'),
               FilledButton.icon(onPressed:_busy||!selectedValid?null:_save,icon:const Icon(Icons.save_outlined),label:const Text('Guardar borrador')),
               if(_busy)const LinearProgressIndicator(),
               if(_status!=null)Text(_status!),
@@ -133,8 +198,15 @@ class _AdminCampaignState extends ConsumerState<AdminCampaignScreen> {
               Text('Reutilizar campañas',style:Theme.of(context).textTheme.titleLarge),
               if(oceanCampaignDrafts)OutlinedButton(onPressed:_busy?null:_load,child:const Text('Cargar borradores guardados')),
               if(_drafts.isEmpty)const Text('Cuando prepares un borrador, podrás volver a usarlo.'),
-              for(final d in _drafts)Card(child:ListTile(title:Text(d['title'] as String),subtitle:Text('${d['discount_percent']} % · ${d['starts_on']} a ${d['ends_on']}'),
-                trailing:TextButton(onPressed:_busy?null:()=>_reuse(d,ids),child:const Text('Reutilizar')))),
+              for(final d in _drafts)Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(
+                crossAxisAlignment:CrossAxisAlignment.start,children:[
+                  ListTile(contentPadding:EdgeInsets.zero,title:Text(d['title'] as String),subtitle:Text('${d['discount_percent']} % · ${d['starts_on']} a ${d['ends_on']}\n${d['published_promotion_id']!=null?'Publicada / programada':d['published_at']!=null?'Publicación retirada':'Borrador'}')),
+                  Wrap(spacing:8,children:[
+                    TextButton(onPressed:_busy?null:()=>_reuse(d,ids),child:const Text('Reutilizar')),
+                    if(oceanCampaignPublishing && d['id']!=null && d['published_promotion_id']==null && d['published_at']==null)
+                      FilledButton(onPressed:_busy?null:()=>_publish(d),child:const Text('Publicar')),
+                  ]),
+                ]))),
             ])));
         }));
   }

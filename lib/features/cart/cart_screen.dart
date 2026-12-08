@@ -14,6 +14,7 @@ import '../profile/data/customer_profile.dart';
 import '../profile/presentation/profile_screen.dart';
 import '../reminders/appointment_reminders.dart';
 import 'cart_planner.dart';
+import 'group_receipt_screen.dart';
 
 const oceanGroupBooking = bool.fromEnvironment('OCEAN_GROUP_BOOKING');
 
@@ -132,10 +133,13 @@ class _OceanCartScreenState extends ConsumerState<OceanCartScreen> {
     try {
       await ref.read(apiSessionProvider.future);
       final result = <String, List<ServiceSlot>>{};
+      final step = lines.every((line) => line.item.minutes % 5 == 0) ? 5 : 1;
       for (final id in lines.map((line) => line.item.id).toSet()) {
         if (!_sameUser || !mounted) return;
-        final value = await Supabase.instance.client.rpc('get_service_availability',
-          params: {'p_service': id, 'p_date': _dateKey(_date)})
+        final value = await Supabase.instance.client.rpc(
+          oceanGroupBooking ? 'ocean_cart_availability' : 'get_service_availability',
+          params: {'p_service': id, 'p_date': _dateKey(_date),
+            if (oceanGroupBooking) 'p_step_minutes': step})
           .timeout(const Duration(seconds: 30));
         if (!_sameUser || !mounted) return;
         result[id] = (value as List).map((row) =>
@@ -252,6 +256,10 @@ class _OceanCartScreenState extends ConsumerState<OceanCartScreen> {
             AppointmentReminderButton(appointmentId: _recorded![i],
               startsAt: _recordedPlan![i].slot.startsAt,uid: _uid!),
           ],
+          if (oceanGroupReceipts)
+            FilledButton.icon(onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(
+              builder:(_)=>GroupReceiptScreen(appointmentId:_recorded!.first))),
+              icon:const Icon(Icons.receipt_long_outlined),label:const Text('Ver resumen e importe de la visita')),
           const AppointmentsButton(),
           OutlinedButton(onPressed: () => Navigator.pop(context),child: const Text('Volver al catálogo')),
         ]));
