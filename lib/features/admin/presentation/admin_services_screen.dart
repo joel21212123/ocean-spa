@@ -11,6 +11,7 @@ import 'admin_location.dart';
 import '../../appointments/presentation/appointments_screen.dart';
 import 'admin_agenda.dart';
 import 'admin_photos.dart';
+import 'admin_income_screen.dart';
 import '../promotions/admin_campaign_screen.dart';
 import '../operators/operator_panel.dart';
 import '../operators/agenda_dashboard.dart';
@@ -659,6 +660,12 @@ class _AdminDashboard extends ConsumerWidget {
                         _module(width, Icons.event_note_outlined, 'Reservas y pagos',
                           'Gestiona citas, cotizaciones, cancelaciones, pagos registrados y atención.',
                           const AppointmentsButton(admin: true)),
+                        _module(width, Icons.account_balance_wallet_outlined, 'Ingresos registrados',
+                          'Consulta pagos capturados y devoluciones por fecha y sede, sin realizar cobros.',
+                          OutlinedButton.icon(
+                            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                              builder: (_) => const AdminIncomeScreen())),
+                            icon: const Icon(Icons.receipt_long_outlined), label: const Text('Ver reporte diario'))),
                         _module(width, Icons.spa_outlined, 'Catálogo y precios',
                           'Crea servicios, cambia duración, precios, especialistas y visibilidad.',
                           FilledButton.icon(

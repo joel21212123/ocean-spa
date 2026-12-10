@@ -253,6 +253,7 @@ class _AgendaDashboardState extends State<AgendaDashboard> {
   Widget _reservation(AgendaItem row, bool selected) {
     final color = _statusColor(row);
     return Card(
+      key: ValueKey('agenda-reservation-${row.id}'),
       color: selected ? _surface : Colors.white,
       margin: const EdgeInsets.only(bottom: 8),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14),

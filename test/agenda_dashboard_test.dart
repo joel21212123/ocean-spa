@@ -80,7 +80,9 @@ void main() {
       await tester.ensureVisible(search);
       await tester.enterText(search, 'Pedicure');
       await tester.pumpAndSettle();
-      final card = find.text('Pedicure');
+      expect(find.text('1 de 4 reservas'), findsOneWidget);
+      final card = find.byKey(const ValueKey('agenda-reservation-b'));
+      expect(card, findsOneWidget);
       await tester.ensureVisible(card);
       await tester.tap(card);
       await tester.pumpAndSettle();
