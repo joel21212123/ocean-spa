@@ -42,7 +42,7 @@ jobs:
         if: github.ref == 'refs/heads/review/ocean-carrito-notificaciones'
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
       - name: Pruebas responsive
-        run: flutter test test/ocean_web_layout_test.dart test/ocean_booking_ui_test.dart test/ocean_web_entrance_test.dart test/cart_planner_test.dart test/appointment_filters_test.dart test/seasonal_campaigns_test.dart test/agenda_dashboard_test.dart
+        run: flutter test test/ocean_web_layout_test.dart test/ocean_booking_ui_test.dart test/ocean_web_entrance_test.dart test/cart_planner_test.dart test/appointment_filters_test.dart test/seasonal_campaigns_test.dart test/agenda_dashboard_test.dart test/group_payment_ui_policy_test.dart
       - name: Compilación web
         run: flutter build web --release
       - name: Verificación de salida
@@ -109,7 +109,7 @@ jobs:
           flutter precache --android
           flutter pub get --enforce-lockfile
       - name: Prueba de interfaz y modo demo
-        run: flutter test test/ocean_booking_ui_test.dart test/cart_planner_test.dart test/appointment_filters_test.dart test/seasonal_campaigns_test.dart test/agenda_dashboard_test.dart --dart-define=OCEAN_DEMO=true
+        run: flutter test test/ocean_booking_ui_test.dart test/cart_planner_test.dart test/appointment_filters_test.dart test/seasonal_campaigns_test.dart test/agenda_dashboard_test.dart test/group_payment_ui_policy_test.dart --dart-define=OCEAN_DEMO=true
       - name: Identificar variante de demostración
         shell: bash
         run: |

@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/network/api_config.dart';
 import '../../core/widgets/ocean_web_booking.dart';
+import '../cart/group_receipt_screen.dart';
 
 // La variante de presentación no puede iniciar pagos electrónicos.
 const oceanDemo = bool.fromEnvironment('OCEAN_DEMO', defaultValue: false);
@@ -194,7 +195,7 @@ class _PaymentScreenState extends State<PaymentScreen>
   }
 
   Future<void> _open() async {
-    if (oceanDemo || _busy) {
+    if (oceanDemo || _busy || _status['groupActive']==true) {
       return;
     }
     setState(() {
@@ -352,7 +353,14 @@ class _PaymentScreenState extends State<PaymentScreen>
                 padding: EdgeInsets.symmetric(vertical: 12),
                 child: Text('Demostración: el pago online está desactivado. No se realizan cargos.'),
               ),
-            if (!oceanDemo && !paid &&
+            if (_status['groupActive']==true) ...[
+              const Text('Esta cita pertenece a un pago conjunto. Revisa el resumen de la visita antes de intentar otro cobro.'),
+              if(oceanGroupReceipts)
+                OutlinedButton.icon(onPressed:_busy?null:()=>Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder:(_)=>GroupReceiptScreen(appointmentId:widget.appointmentId))),
+                  icon:const Icon(Icons.receipt_long_outlined),label:const Text('Consultar visita agrupada')),
+            ],
+            if (!oceanDemo && !paid && _status['groupActive']!=true &&
                 s != null &&
                 _error == null &&
                 fixedTotal is num && fixedTotal > 0 &&
@@ -400,3 +408,4 @@ class _PaymentScreenState extends State<PaymentScreen>
     );
   }
 }
+
