@@ -11,6 +11,8 @@ import 'agenda_dashboard.dart';
 import 'agenda_dashboard_model.dart';
 
 const oceanOperatorRoles = bool.fromEnvironment('OCEAN_OPERATOR_ROLES');
+const oceanAdminDailyAgenda = oceanOperatorRoles &&
+    bool.fromEnvironment('OCEAN_ADMIN_DAILY_AGENDA');
 
 Future<dynamic> _rpc(String method, String uid, [Map<String,dynamic> params=const {}]) async {
   if (FirebaseAuth.instance.currentUser?.uid != uid) throw StateError('La sesión cambió.');
@@ -58,7 +60,8 @@ class OperatorEntry extends ConsumerWidget{
 }
 
 class OperatorAgendaScreen extends ConsumerStatefulWidget{
-  const OperatorAgendaScreen({super.key});
+  const OperatorAgendaScreen({this.admin = false, super.key});
+  final bool admin;
   @override ConsumerState<OperatorAgendaScreen> createState()=>_OperatorAgendaState();
 }
 class _OperatorAgendaState extends ConsumerState<OperatorAgendaScreen> {
@@ -94,8 +97,19 @@ class _OperatorAgendaState extends ConsumerState<OperatorAgendaScreen> {
 
   bool get _identity => _uid != null && FirebaseAuth.instance.currentUser?.uid == _uid;
 
+  bool get _enabled => widget.admin ? oceanAdminDailyAgenda : oceanOperatorRoles;
+
+  void _invalidateAccess() {
+    if (widget.admin) {
+      ref.invalidate(adminRoleProvider);
+    } else {
+      ref.invalidate(oceanOperatorProvider);
+    }
+  }
+
   Future<void> _refresh({bool clear = false}) async {
-    if (!mounted || !_identity || !oceanOperatorRoles) return;
+    final uid = _uid;
+    if (!mounted || !_identity || !_enabled || uid == null) return;
     final ticket = ++_generation;
     final date = _day;
     setState(() {
@@ -111,22 +125,39 @@ class _OperatorAgendaState extends ConsumerState<OperatorAgendaScreen> {
     try {
       await ref.read(apiSessionProvider.future);
       if (!mounted || !_identity || ticket != _generation) return;
-      final before = await _rpc('ocean_operator_me', _uid!);
-      final role = before is Map ? before['role'] : null;
-      if (role != 'reception' && role != 'specialist') {
-        throw StateError('Perfil operativo no disponible.');
-      }
-      final rows = await _rpc('ocean_operator_agenda', _uid!, {'p_day': _date(date)});
-      final after = await _rpc('ocean_operator_me', _uid!);
-      if (after is! Map || after['role'] != role ||
-          after['specialist_id'] != before['specialist_id']) {
-        throw StateError('El perfil operativo cambió.');
+      final String role;
+      final dynamic specialistId;
+      final dynamic rows;
+      if (widget.admin) {
+        final before = await ref.read(adminRoleProvider.future);
+        if (before != 'owner' && before != 'manager') {
+          throw StateError('Acceso administrativo restringido.');
+        }
+        rows = await _rpc('ocean_admin_daily_agenda', uid, {'p_day': _date(date)});
+        final after = await ref.read(adminRoleProvider.future);
+        if (after != before) throw StateError('El perfil administrativo cambió.');
+        role = before!;
+        specialistId = null;
+      } else {
+        final before = await _rpc('ocean_operator_me', uid);
+        final currentRole = before is Map ? before['role'] : null;
+        if (currentRole != 'reception' && currentRole != 'specialist') {
+          throw StateError('Perfil operativo no disponible.');
+        }
+        rows = await _rpc('ocean_operator_agenda', uid, {'p_day': _date(date)});
+        final after = await _rpc('ocean_operator_me', uid);
+        if (after is! Map || after['role'] != currentRole ||
+            after['specialist_id'] != before['specialist_id']) {
+          throw StateError('El perfil operativo cambió.');
+        }
+        role = currentRole as String;
+        specialistId = after['specialist_id'];
       }
       if (!mounted || !_identity || ticket != _generation) return;
       setState(() {
         _items = (rows as List).map((row) => AgendaItem.operator(Map<String, dynamic>.from(row as Map))).toList();
-        _loadedRole = role as String;
-        _loadedSpecialistId = after['specialist_id'];
+        _loadedRole = role;
+        _loadedSpecialistId = specialistId;
         _loadedDay = date;
         _lastRefresh = DateTime.now();
       });
@@ -144,7 +175,7 @@ class _OperatorAgendaState extends ConsumerState<OperatorAgendaScreen> {
   }
 
   Future<void> _pause(int minutes) async {
-    if (_busy || !_identity || ref.read(oceanOperatorProvider).asData?.value?['role'] != 'specialist') return;
+    if (widget.admin || _busy || !_identity || ref.read(oceanOperatorProvider).asData?.value?['role'] != 'specialist') return;
     setState(() { _busy = true; _message = null; });
     try {
       await ref.read(apiSessionProvider.future);
@@ -184,30 +215,34 @@ class _OperatorAgendaState extends ConsumerState<OperatorAgendaScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final profile = ref.watch(oceanOperatorProvider);
-    final r = profile.asData?.value;
-    final role = r?['role'];
-    final specialist = role == 'specialist';
+    final profile = widget.admin ? null : ref.watch(oceanOperatorProvider);
+    final adminProfile = widget.admin ? ref.watch(adminRoleProvider) : null;
+    final r = profile?.asData?.value;
+    final role = widget.admin ? adminProfile?.asData?.value : r?['role'];
+    final specialist = !widget.admin && role == 'specialist';
+    final allowed = widget.admin ? role == 'owner' || role == 'manager'
+        : role == 'reception' || role == 'specialist';
+    final checking = widget.admin ? adminProfile?.isLoading == true : profile?.isLoading == true;
     final today = _today();
     final validRows = _items != null && _loadedRole == role && _loadedSpecialistId == r?['specialist_id'] && _loadedDay == _day;
     return Scaffold(
       appBar: AppBar(
-        title: Text(r == null ? 'Mi panel' : specialist ? 'Mi agenda' : 'Ocean · Recepción'),
+        title: Text(widget.admin ? 'Ocean · Agenda administrativa' : r == null ? 'Mi panel' : specialist ? 'Mi agenda' : 'Ocean · Recepción'),
         actions: [IconButton(tooltip: 'Actualizar agenda',
-          onPressed: _busy || _loading || r == null ? null : () {
-            ref.invalidate(oceanOperatorProvider);
+          onPressed: _busy || _loading || !allowed ? null : () {
+            _invalidateAccess();
             _refresh();
           }, icon: const Icon(Icons.refresh))],
       ),
-      body: !oceanOperatorRoles || !_identity
+      body: !_enabled || !_identity
           ? const Center(child: Text('Acceso restringido.'))
-          : profile.isLoading && r == null
+          : checking && !allowed
           ? const Center(child: CircularProgressIndicator())
-          : (role != 'reception' && role != 'specialist')
+          : !allowed
           ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const Text('Perfil operativo no disponible.'),
+            Text(widget.admin ? 'Acceso administrativo no disponible.' : 'Perfil operativo no disponible.'),
             TextButton(onPressed: () {
-              ref.invalidate(oceanOperatorProvider);
+              _invalidateAccess();
               _refresh(clear: true);
             }, child: const Text('Revisar acceso')),
           ]))
@@ -219,9 +254,9 @@ class _OperatorAgendaState extends ConsumerState<OperatorAgendaScreen> {
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
                   children: [
-                    Text(specialist ? 'Tu jornada · ${r?['specialist_name'] ?? ''}' : 'Central de reservas',
+                    Text(widget.admin ? 'Agenda diaria del negocio' : specialist ? 'Tu jornada · ${r?['specialist_name'] ?? ''}' : 'Central de reservas',
                       style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700)),
-                    Text(specialist ? 'Tus citas y pausas personales.' : 'Planifica y consulta la agenda del equipo. Acceso de recepción, sin cobros ni edición.',
+                    Text(widget.admin ? 'Todas las citas del día seleccionado. Gestiona las modificaciones desde Reservas y pagos.' : specialist ? 'Tus citas y pausas personales.' : 'Planifica y consulta la agenda del equipo. Acceso de recepción, sin cobros ni edición.',
                       style: Theme.of(context).textTheme.bodyMedium),
                     const SizedBox(height: 12),
                     if (specialist) Card(child: Padding(

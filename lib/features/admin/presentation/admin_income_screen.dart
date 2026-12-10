@@ -101,7 +101,7 @@ class _AdminIncomeState extends ConsumerState<AdminIncomeScreen> {
                   const Text('Consulta los pagos capturados en la fecha seleccionada. No realiza cobros.'),
                   const SizedBox(height: 18),
                   DropdownButtonFormField<String>(
-                    key: ValueKey(location), value: location, isExpanded: true,
+                    key: ValueKey(location), initialValue: location, isExpanded: true,
                     decoration: const InputDecoration(labelText: 'Sede', border: OutlineInputBorder()),
                     items: [for (final r in locations) DropdownMenuItem<String>(
                       value: r['id'] as String,

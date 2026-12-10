@@ -55,6 +55,17 @@ void main() {
     expect(entry({'paymentStatus':'partially_refunded'}).paymentCategory, AgendaPaymentFilter.review);
   });
 
+  test('operator nested payment distinguishes disputes and test captures', () {
+    final row = AgendaItem.operator({
+      'id':'a','service':'Manicura','status':'confirmed','location':'Sede Piura',
+      'payment_status':'captured','payment_provider':'culqi',
+      'payment':{'paid':true,'paymentStatus':'captured','provider':'culqi','disputed':true},
+    });
+    expect(row.paymentCategory, AgendaPaymentFilter.review);
+    expect(row.paymentLabel, contains('verificación'));
+    expect(filterAgenda([row],showFinancial:true,search:'piura').single.id,'a');
+  });
+
   test('Lima date and time cross UTC midnight; only confirmed appointments are upcoming', () {
     final utc = DateTime.utc(2026,12,11,3,15);
     expect(agendaDateLabel(limaDate(utc)), '10/12/2026');
@@ -90,6 +101,24 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('payment quick filter shows matching reservation and can be cleared', (tester) async {
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(
+      child: AgendaDashboard(items: rows, showFinancial: true, scope: 'Mi agenda'),
+    ))));
+    await tester.pumpAndSettle();
+    final chip = find.byKey(const ValueKey('payment-quick-online'));
+    await tester.ensureVisible(chip);
+    await tester.tap(chip);
+    await tester.pumpAndSettle();
+    expect(find.text('1 de 4 reservas'), findsOneWidget);
+    expect(find.byKey(const ValueKey('agenda-reservation-a')), findsOneWidget);
+    expect(find.byKey(const ValueKey('agenda-reservation-d')), findsNothing);
+    await tester.tap(chip);
+    await tester.pumpAndSettle();
+    expect(find.text('4 de 4 reservas'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('specialist UI does not render client or payment data', (tester) async {
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(

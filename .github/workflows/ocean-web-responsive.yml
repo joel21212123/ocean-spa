@@ -68,6 +68,7 @@ jobs:
             --dart-define=OCEAN_CAMPAIGN_DRAFTS=true \
             --dart-define=OCEAN_CAMPAIGN_PUBLISH=true \
             --dart-define=OCEAN_OPERATOR_ROLES=true \
+            --dart-define=OCEAN_ADMIN_DAILY_AGENDA=true \
             --dart-define=OCEAN_NOTIFICATION_CENTER=true \
             --dart-define=OCEAN_AVAILABILITY_WATCHES=true
           test -s build/web/main.dart.js
@@ -151,6 +152,7 @@ jobs:
             --dart-define=OCEAN_CAMPAIGN_DRAFTS=true \
             --dart-define=OCEAN_CAMPAIGN_PUBLISH=true \
             --dart-define=OCEAN_OPERATOR_ROLES=true \
+            --dart-define=OCEAN_ADMIN_DAILY_AGENDA=true \
             --dart-define=OCEAN_NOTIFICATION_CENTER=true \
             --dart-define=OCEAN_AVAILABILITY_WATCHES=true
           mkdir -p dist-review

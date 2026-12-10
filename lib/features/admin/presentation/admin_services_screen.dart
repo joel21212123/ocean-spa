@@ -660,6 +660,13 @@ class _AdminDashboard extends ConsumerWidget {
                         _module(width, Icons.event_note_outlined, 'Reservas y pagos',
                           'Gestiona citas, cotizaciones, cancelaciones, pagos registrados y atención.',
                           const AppointmentsButton(admin: true)),
+                        if (oceanAdminDailyAgenda)
+                          _module(width, Icons.today_outlined, 'Agenda diaria completa',
+                            'Todas las citas por fecha, especialistas y estados reales de pago.',
+                            OutlinedButton.icon(
+                              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                                builder: (_) => const OperatorAgendaScreen(admin: true))),
+                              icon: const Icon(Icons.calendar_month_outlined), label: const Text('Abrir agenda diaria'))),
                         _module(width, Icons.account_balance_wallet_outlined, 'Ingresos registrados',
                           'Consulta pagos capturados y devoluciones por fecha y sede, sin realizar cobros.',
                           OutlinedButton.icon(

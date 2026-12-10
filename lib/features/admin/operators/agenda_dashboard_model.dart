@@ -42,16 +42,31 @@ class AgendaItem {
     required this.paymentProvider,
     required this.totalCents,
     this.paymentNote,
+    this.location = '',
   });
 
-  factory AgendaItem.operator(Map<String, dynamic> row) => AgendaItem(
-    id: _string(row['id']), service: _string(row['service']),
-    specialist: _string(row['specialist']), client: _string(row['client']),
-    status: _string(row['status']), startsAt: _timestamp(row['starts_at']),
-    endsAt: _timestamp(row['ends_at']), paymentStatus: _string(row['payment_status']),
-    paymentProvider: _string(row['payment_provider']),
-    totalCents: _cents(row['total']),
-  );
+  factory AgendaItem.operator(Map<String, dynamic> row) {
+    // The new RPC provides the same sanitized payment snapshot as admin.
+    // Older deployed RPCs return only flat status/provider; keep compatibility.
+    if (row['payment'] is Map) {
+      return AgendaItem.admin({
+        'id': row['id'], 'service_name': row['service'],
+        'specialist_name': row['specialist'], 'client_name': row['client'],
+        'location_name': row['location'], 'status': row['status'],
+        'starts_at': row['starts_at'], 'ends_at': row['ends_at'],
+        'payment': row['payment'], 'total_cents': row['total'],
+      });
+    }
+    return AgendaItem(
+      id: _string(row['id']), service: _string(row['service']),
+      specialist: _string(row['specialist']), client: _string(row['client']),
+      location: _string(row['location']), status: _string(row['status']),
+      startsAt: _timestamp(row['starts_at']), endsAt: _timestamp(row['ends_at']),
+      paymentStatus: _string(row['payment_status']),
+      paymentProvider: _string(row['payment_provider']),
+      totalCents: _cents(row['total']),
+    );
+  }
 
   factory AgendaItem.admin(Map<String, dynamic> row) {
     final payment = row['payment'] is Map ? row['payment'] as Map : const {};
@@ -65,6 +80,7 @@ class AgendaItem {
     return AgendaItem(
       id: _string(row['id']), service: _string(row['service_name']),
       specialist: _string(row['specialist_name']), client: _string(row['client_name']),
+      location: _string(row['location_name']),
       status: _string(row['status']), startsAt: _timestamp(row['starts_at']),
       endsAt: _timestamp(row['ends_at']), paymentStatus: review ? 'review' : test ? 'test' :
           ['refunded', 'partially_refunded'].contains(status) ? status :
@@ -82,7 +98,7 @@ class AgendaItem {
     return null;
   }
 
-  final String id, service, specialist, client, status, paymentStatus, paymentProvider;
+  final String id, service, specialist, client, status, paymentStatus, paymentProvider, location;
   final DateTime? startsAt, endsAt;
   final int? totalCents;
   final String? paymentNote;
@@ -151,7 +167,7 @@ List<AgendaItem> filterAgenda(
       (!showFinancial || payment == AgendaPaymentFilter.all || row.paymentCategory == payment) &&
       (specialist == null || row.specialist == specialist) &&
       (query.isEmpty || agendaSearchKey(
-        '${row.service} ${row.specialist} ${showFinancial ? row.client : ''}'
+        '${row.service} ${row.specialist} ${row.location} ${showFinancial ? row.client : ''}'
       ).contains(query))).toList();
   filtered.sort((a,b) {
     if (a.startsAt == null) return b.startsAt == null ? a.id.compareTo(b.id) : 1;

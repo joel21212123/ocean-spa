@@ -56,3 +56,9 @@ El workflow web genera el artefacto normal con módulos aún desactivados y un a
 - Las migraciones 01–09 siguen siendo requisito de los perfiles operativos. Verificar estado real, RLS, permisos y pruebas de cuentas antes de publicar. Los nuevos archivos Dart no amplían permisos en BD.
 
 - Reporte administrativo diario: utiliza la RPC preexistente `daily_income(date, uuid)`, verificada en el esquema real; consulta fecha y sede, número de registros de pagos e importe neto de capturas menos devoluciones registradas. Se limita a owner/manager, con sesión verificada y permiso controlado por el servidor; se comprobó en SQL que una identidad sintética sin permisos obtiene `No autorizado`. No se suman precios de citas como ingresos ni se modifica el saldo.
+
+## Agenda diaria completa y distribución de pagos
+
+La migración 12 (API) añade una agenda diaria exclusiva de owner/manager y conserva la firma anterior de recepción/especialistas. No hay límite de 20 citas por día; los indicadores resumen todas las filas devueltas. Después de 20 tarjetas, «Ver más reservas» amplía solo la presentación. Se añade filtro rápido de pagos con distribución visual y carga de reservas por especialista, más búsqueda por sede. La recepción conoce estados de confirmación, disputa y prueba, sin datos de instrumentos de pago. El panel especializado sigue sin datos de clientes, importes ni pagos.
+
+Nuevo flag de revisión `OCEAN_ADMIN_DAILY_AGENDA=true`, requiere `OCEAN_OPERATOR_ROLES=true` y migración 12 verificada. Los flags siguen apagados en build público normal.

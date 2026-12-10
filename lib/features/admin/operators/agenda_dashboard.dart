@@ -116,6 +116,10 @@ class _AgendaDashboardState extends State<AgendaDashboard> {
   Widget build(BuildContext context) {
     final all = filterAgenda(widget.items, showFinancial: widget.showFinancial);
     final metrics = AgendaMetrics(all);
+    final paymentCounts = <AgendaPaymentFilter, int>{
+      for (final value in AgendaPaymentFilter.values.where((v) => v != AgendaPaymentFilter.all))
+        value: all.where((r) => r.paymentCategory == value).length,
+    };
     final specialistNames = all.map((r) => r.specialist).where((s) => s.isNotEmpty).toSet().toList()..sort();
     final selectedSpecialist = specialistNames.contains(_specialist) ? _specialist : null;
     final filtered = filterAgenda(all, status: _status, payment: _payment,
@@ -164,13 +168,77 @@ class _AgendaDashboardState extends State<AgendaDashboard> {
             ]),
           ),
         ),
+        if (widget.showFinancial) ...[
+          const SizedBox(height: 14),
+          Card(
+            margin: EdgeInsets.zero,
+            child: Padding(padding: const EdgeInsets.all(14), child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('Pagos · selección rápida', style: TextStyle(fontWeight: FontWeight.w700, color: _plum)),
+                const SizedBox(height: 4),
+                const Text('Cantidad de reservas, no monto recaudado.', style: TextStyle(color: _muted)),
+                const SizedBox(height: 8),
+                if (all.isNotEmpty)
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: SizedBox(height: 11, child: Row(children: [
+                      for (final e in paymentCounts.entries.where((v) => v.value > 0))
+                        Expanded(flex: e.value, child: ColoredBox(color: switch(e.key) {
+                          AgendaPaymentFilter.online => _green,
+                          AgendaPaymentFilter.local => _plum,
+                          AgendaPaymentFilter.authorized => _amber,
+                          AgendaPaymentFilter.review => _red,
+                          _ => const Color(0xFFB7ADB6),
+                        })),
+                    ])),
+                  ),
+                const SizedBox(height: 8),
+                Wrap(spacing: 6, runSpacing: 4, children: [
+                  for (final e in paymentCounts.entries)
+                    ChoiceChip(
+                      key: ValueKey('payment-quick-${e.key.name}'),
+                      label: Text('${_paymentLabels[e.key]} · ${e.value}'),
+                      selected: _payment == e.key,
+                      onSelected: (selected) => setState(() {
+                        _payment = selected ? e.key : AgendaPaymentFilter.all;
+                        _selectedId = null;
+                        _limit = 20;
+                      }),
+                    ),
+                ]),
+              ],
+            )),
+          ),
+        ],
+        if (widget.showFinancial && specialistNames.length > 1) ...[
+          const SizedBox(height: 8),
+          Card(margin: EdgeInsets.zero, child: ExpansionTile(
+            title: const Text('Carga del equipo', style: TextStyle(fontWeight: FontWeight.w600)),
+            subtitle: const Text('Citas registradas por especialista, no disponibilidad real'),
+            childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+            children: [
+              SizedBox(width: double.infinity, child: Wrap(spacing: 8, runSpacing: 4, children: [
+                for (final s in specialistNames)
+                  ChoiceChip(
+                    label: Text('$s · ${all.where((r) => r.specialist == s).length}'),
+                    selected: selectedSpecialist == s,
+                    onSelected: (selected) => setState(() {
+                      _specialist = selected ? s : null;
+                      _limit = 20;
+                      _selectedId = null;
+                    }),
+                  ),
+              ])),
+            ],
+          )),
+        ],
         const SizedBox(height: 20),
         Text('Explorar reservas', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
         const SizedBox(height: 10),
         TextField(
           controller: _search,
           decoration: InputDecoration(
-            labelText: widget.showFinancial ? 'Buscar cliente, servicio o especialista' : 'Buscar servicio o especialista',
+            labelText: widget.showFinancial ? 'Buscar cliente, servicio, sede o especialista' : 'Buscar servicio, sede o especialista',
             prefixIcon: const Icon(Icons.search),
             suffixIcon: _search.text.isEmpty ? null : IconButton(
               tooltip: 'Borrar búsqueda', onPressed: () => setState(() { _search.clear(); _limit = 20; }), icon: const Icon(Icons.close)),
@@ -190,7 +258,7 @@ class _AgendaDashboardState extends State<AgendaDashboard> {
             if (widget.showFinancial)
               DropdownButtonFormField<AgendaPaymentFilter>(
                 key: ValueKey(_payment),
-                value: _payment,
+                initialValue: _payment,
                 isExpanded: true,
                 decoration: const InputDecoration(labelText: 'Estado de pago', border: OutlineInputBorder()),
                 items: [for (final p in _paymentLabels.entries)
@@ -200,7 +268,7 @@ class _AgendaDashboardState extends State<AgendaDashboard> {
             if (specialistNames.length > 1)
               DropdownButtonFormField<String>(
                 key: ValueKey(selectedSpecialist ?? ''),
-                value: selectedSpecialist ?? '',
+                initialValue: selectedSpecialist ?? '',
                 isExpanded: true,
                 decoration: const InputDecoration(labelText: 'Especialista', border: OutlineInputBorder()),
                 items: [const DropdownMenuItem(value: '', child: Text('Todos los especialistas')),
@@ -301,6 +369,7 @@ class _AgendaDashboardState extends State<AgendaDashboard> {
         if (row.startsAt != null) _detail('Fecha (Perú)', agendaDateLabel(limaDate(row.startsAt!))),
         _detail('Horario', '${limaTime(row.startsAt)} – ${limaTime(row.endsAt)}'),
         _detail('Especialista', row.specialist),
+        if (row.location.isNotEmpty) _detail('Sede', row.location),
         _detail('Estado', row.statusLabel),
         if (widget.showFinancial) ...[
           _detail('Cliente', row.client.isEmpty ? 'No disponible' : row.client),
