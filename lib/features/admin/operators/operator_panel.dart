@@ -7,6 +7,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../auth/presentation/controllers/ctrl_api_session.dart';
 import '../data/admin_catalog.dart';
+import 'agenda_dashboard.dart';
+import 'agenda_dashboard_model.dart';
 
 const oceanOperatorRoles = bool.fromEnvironment('OCEAN_OPERATOR_ROLES');
 
@@ -28,17 +30,6 @@ String _hour(dynamic value){
   return d==null?'': '${d.hour.toString().padLeft(2,'0')}:${d.minute.toString().padLeft(2,'0')}';
 }
 String _role(dynamic role)=>role=='reception'?'Recepción':'Especialista';
-String _status(dynamic value)=>switch(value){
-  'confirmed'=>'Confirmada','completed'=>'Atendida','cancelled'=>'Cancelada',
-  'pending_quote'=>'Por cotizar','pending_payment'=>'Pendiente de pago','expired'=>'Vencida',_=>value?.toString()??'',
-};
-String _payment(Map<String,dynamic> r){
-  final s=r['payment_status'];
-  if(s=='captured')return r['payment_provider']=='local'?'Pagado en local':'Pagado online';
-  if(s=='authorized')return 'Pago autorizado, por confirmar';
-  if(s=='refunded'||s=='partially_refunded')return 'Reembolso / revisar';
-  return 'Sin pago confirmado';
-}
 final oceanOperatorProvider=FutureProvider.autoDispose<Map<String,dynamic>?>((ref)async{
   if(!oceanOperatorRoles)return null;
   final timer=Timer(const Duration(seconds:45),ref.invalidateSelf);ref.onDispose(timer.cancel);
@@ -60,7 +51,7 @@ class OperatorEntry extends ConsumerWidget{
       data:(r)=>r==null?const SizedBox.shrink():ListTile(
         contentPadding:EdgeInsets.zero,leading:const Icon(Icons.badge_outlined),
         title:Text('Panel de ${_role(r['role']).toLowerCase()}'),
-        subtitle:const Text('Agenda y disponibilidad'),
+        subtitle:const Text('Dashboard · agenda, búsqueda y disponibilidad'),
         trailing:const Icon(Icons.chevron_right),
         onTap:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>const OperatorAgendaScreen()))));
   }
@@ -70,81 +61,222 @@ class OperatorAgendaScreen extends ConsumerStatefulWidget{
   const OperatorAgendaScreen({super.key});
   @override ConsumerState<OperatorAgendaScreen> createState()=>_OperatorAgendaState();
 }
-class _OperatorAgendaState extends ConsumerState<OperatorAgendaScreen>{
-  final _uid=FirebaseAuth.instance.currentUser?.uid;
-  DateTime _day=_today();
-  late Future<List<Map<String,dynamic>>> _future;
-  bool _busy=false;
-  String? _message;
-  @override void initState(){super.initState();_future=_load();}
-  Future<List<Map<String,dynamic>>> _load()async{
-    await ref.read(apiSessionProvider.future);
-    if(!mounted||_uid==null)throw StateError('Sesión inválida');
-    final rows=await _rpc('ocean_operator_agenda',_uid!,{'p_day':_date(_day)});
-    return (rows as List).map((r)=>Map<String,dynamic>.from(r as Map)).toList();
+class _OperatorAgendaState extends ConsumerState<OperatorAgendaScreen> {
+  final _uid = FirebaseAuth.instance.currentUser?.uid;
+  DateTime _day = _today();
+  Timer? _autoRefresh;
+  int _generation = 0;
+  bool _busy = false, _loading = true;
+  String? _message, _loadError, _loadedRole;
+  dynamic _loadedSpecialistId;
+  List<AgendaItem>? _items;
+  DateTime? _loadedDay, _lastRefresh;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _refresh();
+    });
+    _autoRefresh = Timer.periodic(const Duration(seconds: 60), (_) {
+      if (mounted && !_busy && !_loading && ModalRoute.of(context)?.isCurrent == true &&
+          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+        _refresh();
+      }
+    });
   }
-  void _refresh(){if(mounted)setState(()=>_future=_load());}
-  Future<void> _pause(int minutes)async{
-    if(_busy||_uid==null)return;
-    setState((){_busy=true;_message=null;});
-    try{
+
+  @override
+  void dispose() {
+    _autoRefresh?.cancel();
+    super.dispose();
+  }
+
+  bool get _identity => _uid != null && FirebaseAuth.instance.currentUser?.uid == _uid;
+
+  Future<void> _refresh({bool clear = false}) async {
+    if (!mounted || !_identity || !oceanOperatorRoles) return;
+    final ticket = ++_generation;
+    final date = _day;
+    setState(() {
+      _loading = true;
+      _loadError = null;
+      if (clear) {
+        _items = null;
+        _loadedRole = null;
+        _loadedSpecialistId = null;
+        _loadedDay = null;
+      }
+    });
+    try {
       await ref.read(apiSessionProvider.future);
-      if(!mounted)return;
-      await _rpc('ocean_operator_pause',_uid!,{'p_minutes':minutes});
-      if(mounted)setState(()=>_message=minutes==0?'Pausa propia retirada. El horario sigue sujeto a turnos y bloqueos del spa.':'Pausa guardada por $minutes minutos.');
-    }catch(e){if(mounted)setState(()=>_message=_error(e));}
-    finally{
-      if(mounted){setState(()=>_busy=false);ref.invalidate(oceanOperatorProvider);_refresh();}
+      if (!mounted || !_identity || ticket != _generation) return;
+      final before = await _rpc('ocean_operator_me', _uid!);
+      final role = before is Map ? before['role'] : null;
+      if (role != 'reception' && role != 'specialist') {
+        throw StateError('Perfil operativo no disponible.');
+      }
+      final rows = await _rpc('ocean_operator_agenda', _uid!, {'p_day': _date(date)});
+      final after = await _rpc('ocean_operator_me', _uid!);
+      if (after is! Map || after['role'] != role ||
+          after['specialist_id'] != before['specialist_id']) {
+        throw StateError('El perfil operativo cambió.');
+      }
+      if (!mounted || !_identity || ticket != _generation) return;
+      setState(() {
+        _items = (rows as List).map((row) => AgendaItem.operator(Map<String, dynamic>.from(row as Map))).toList();
+        _loadedRole = role as String;
+        _loadedSpecialistId = after['specialist_id'];
+        _loadedDay = date;
+        _lastRefresh = DateTime.now();
+      });
+    } catch (e) {
+      if (mounted && ticket == _generation) {
+        setState(() {
+          _items = null;
+          _loadedRole = null;
+          _loadError = _error(e);
+        });
+      }
+    } finally {
+      if (mounted && ticket == _generation) setState(() => _loading = false);
     }
   }
-  Future<void> _pick()async{
-    final today=_today();
-    final d=await showDatePicker(context:context,initialDate:_day,
-      firstDate:today.subtract(const Duration(days:31)),lastDate:today.add(const Duration(days:90)));
-    if(mounted&&d!=null){_day=d;_refresh();}
+
+  Future<void> _pause(int minutes) async {
+    if (_busy || !_identity || ref.read(oceanOperatorProvider).asData?.value?['role'] != 'specialist') return;
+    setState(() { _busy = true; _message = null; });
+    try {
+      await ref.read(apiSessionProvider.future);
+      if (!mounted || !_identity) return;
+      await _rpc('ocean_operator_pause', _uid!, {'p_minutes': minutes});
+      if (mounted && _identity) setState(() => _message = minutes == 0
+          ? 'Pausa propia retirada. El horario sigue sujeto a turnos y bloqueos del spa.'
+          : 'Pausa guardada por $minutes minutos.');
+    } catch (e) {
+      if (mounted) setState(() => _message = _error(e));
+    } finally {
+      if (mounted) {
+        setState(() => _busy = false);
+        ref.invalidate(oceanOperatorProvider);
+        _refresh();
+      }
+    }
   }
-  @override Widget build(BuildContext context){
-    final profile=ref.watch(oceanOperatorProvider);
-    final r=profile.asData?.value;
-    final specialist=r?['role']=='specialist';
-    return Scaffold(appBar:AppBar(title:Text(r==null?'Mi agenda':_role(r['role']))),
-      body:!oceanOperatorRoles||_uid==null||FirebaseAuth.instance.currentUser?.uid!=_uid
-        ?const Center(child:Text('Acceso restringido.'))
-        :profile.isLoading&&r==null?const Center(child:CircularProgressIndicator())
-        :r==null?const Center(child:Text('Perfil operativo no disponible.'))
-        :Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:760),
-          child:ListView(padding:const EdgeInsets.all(20),children:[
-            Text(specialist?'Tu agenda · ${r['specialist_name']}':'Agenda del spa',style:Theme.of(context).textTheme.headlineSmall),
-            const Text('Horario de Perú · consulta de citas y estados.'),
-            if(specialist)...[
-              const SizedBox(height:12),
-              Text(r['pause_until']==null?'Sin pausa personal activa':'Pausa hasta las ${_hour(r['pause_until'])}'),
-              const Text('Puedes bloquear temporalmente nuevos turnos si no hay citas confirmadas en ese periodo. No cancela citas existentes.'),
-              Wrap(spacing:8,runSpacing:8,children:[
-                for(final mins in [30,60,120]) OutlinedButton(onPressed:_busy?null:()=>_pause(mins),child:Text('Pausa $mins min')),
-                TextButton(onPressed:_busy?null:()=>_pause(0),child:const Text('Retirar mi pausa')),
-              ]),
-            ],
-            if(_message!=null)Text(_message!),
-            if(_busy)const LinearProgressIndicator(),
-            Row(children:[
-              Expanded(child:OutlinedButton.icon(onPressed:_busy?null:_pick,icon:const Icon(Icons.calendar_today),label:Text(_date(_day)))),
-              IconButton(tooltip:'Actualizar',onPressed:_busy?null:(){ref.invalidate(oceanOperatorProvider);_refresh();},icon:const Icon(Icons.refresh)),
-            ]),
-            FutureBuilder<List<Map<String,dynamic>>>(future:_future,builder:(context,snapshot){
-              if(snapshot.connectionState!=ConnectionState.done)return const Center(child:CircularProgressIndicator());
-              if(snapshot.hasError)return TextButton(onPressed:_refresh,child:Text(_error(snapshot.error!)));
-              final rows=snapshot.data??[];
-              if(rows.isEmpty)return const Padding(padding:EdgeInsets.all(24),child:Text('No hay citas ese día.'));
-              return Column(children:[
-                for(final a in rows)Card(child:ListTile(
-                  leading:const Icon(Icons.event_note_outlined),
-                  title:Text('${_hour(a['starts_at'])} – ${_hour(a['ends_at'])} · ${a['service']}'),
-                  subtitle:Text('${_status(a['status'])}\n${specialist?'':"${a['client']} · ${a['specialist']}\n${_payment(a)}"}'),
-                )),
-              ]);
-            }),
-          ]))));
+
+  void _selectDay(DateTime day) {
+    final today = _today();
+    if (day.isBefore(today.subtract(const Duration(days: 31))) ||
+        day.isAfter(today.add(const Duration(days: 90))) || day == _day) return;
+    _day = day;
+    _refresh(clear: true);
+  }
+
+  Future<void> _pick() async {
+    final today = _today();
+    final first = today.subtract(const Duration(days: 31));
+    final last = today.add(const Duration(days: 90));
+    final initial = _day.isBefore(first) ? first : _day.isAfter(last) ? last : _day;
+    final d = await showDatePicker(context: context, initialDate: initial,
+      firstDate: first, lastDate: last);
+    if (mounted && d != null) _selectDay(d);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final profile = ref.watch(oceanOperatorProvider);
+    final r = profile.asData?.value;
+    final role = r?['role'];
+    final specialist = role == 'specialist';
+    final today = _today();
+    final validRows = _items != null && _loadedRole == role && _loadedSpecialistId == r?['specialist_id'] && _loadedDay == _day;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(r == null ? 'Mi panel' : specialist ? 'Mi agenda' : 'Ocean · Recepción'),
+        actions: [IconButton(tooltip: 'Actualizar agenda',
+          onPressed: _busy || _loading || r == null ? null : () {
+            ref.invalidate(oceanOperatorProvider);
+            _refresh();
+          }, icon: const Icon(Icons.refresh))],
+      ),
+      body: !oceanOperatorRoles || !_identity
+          ? const Center(child: Text('Acceso restringido.'))
+          : profile.isLoading && r == null
+          ? const Center(child: CircularProgressIndicator())
+          : (role != 'reception' && role != 'specialist')
+          ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Text('Perfil operativo no disponible.'),
+            TextButton(onPressed: () {
+              ref.invalidate(oceanOperatorProvider);
+              _refresh(clear: true);
+            }, child: const Text('Revisar acceso')),
+          ]))
+          : SafeArea(child: Align(alignment: Alignment.topCenter,
+            child: ConstrainedBox(constraints: BoxConstraints(maxWidth: specialist ? 1000 : 1320),
+              child: RefreshIndicator(
+                onRefresh: _refresh,
+                child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+                  children: [
+                    Text(specialist ? 'Tu jornada · ${r?['specialist_name'] ?? ''}' : 'Central de reservas',
+                      style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700)),
+                    Text(specialist ? 'Tus citas y pausas personales.' : 'Planifica y consulta la agenda del equipo. Acceso de recepción, sin cobros ni edición.',
+                      style: Theme.of(context).textTheme.bodyMedium),
+                    const SizedBox(height: 12),
+                    if (specialist) Card(child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(r?['pause_until'] == null ? 'Sin pausa personal activa' : 'Pausa hasta las ${_hour(r?['pause_until'])}',
+                          style: Theme.of(context).textTheme.titleMedium),
+                        const Text('No cancela citas existentes.'),
+                        const SizedBox(height: 8),
+                        Wrap(spacing: 8, runSpacing: 8, children: [
+                          for (final mins in [30,60,120])
+                            OutlinedButton(onPressed: _busy ? null : () => _pause(mins), child: Text('Pausa $mins min')),
+                          TextButton(onPressed: _busy ? null : () => _pause(0), child: const Text('Retirar mi pausa')),
+                        ]),
+                      ]),
+                    )),
+                    if (_message != null) Semantics(liveRegion: true, child: Text(_message!)),
+                    if (_busy || _loading) const LinearProgressIndicator(),
+                    const SizedBox(height: 12),
+                    Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                      IconButton(tooltip: 'Día anterior',
+                        onPressed: !_day.isAfter(today.subtract(const Duration(days: 31))) ? null : () => _selectDay(_day.subtract(const Duration(days: 1))),
+                        icon: const Icon(Icons.chevron_left)),
+                      OutlinedButton.icon(onPressed: _pick, icon: const Icon(Icons.calendar_today_outlined), label: Text(agendaDateLabel(_day))),
+                      IconButton(tooltip: 'Día siguiente',
+                        onPressed: !_day.isBefore(today.add(const Duration(days: 90))) ? null : () => _selectDay(_day.add(const Duration(days: 1))),
+                        icon: const Icon(Icons.chevron_right)),
+                      TextButton(onPressed: _day == today ? null : () => _selectDay(today), child: const Text('Hoy')),
+                      TextButton(onPressed: _day == today.add(const Duration(days: 1)) ? null : () => _selectDay(today.add(const Duration(days: 1))), child: const Text('Mañana')),
+                    ]),
+                    if (validRows && _lastRefresh != null)
+                      Text('Última actualización: ${limaTime(_lastRefresh)} · actualización automática mientras el panel esté abierto.',
+                        style: Theme.of(context).textTheme.bodySmall),
+                    const SizedBox(height: 10),
+                    if (_loadError != null)
+                      Card(child: Padding(padding: const EdgeInsets.all(20),
+                        child: Column(children: [
+                          const Icon(Icons.cloud_off_outlined),
+                          Text(_loadError!, textAlign: TextAlign.center),
+                          TextButton(onPressed: () => _refresh(clear: true), child: const Text('Reintentar consulta')),
+                        ])))
+                    else if (validRows)
+                      AgendaDashboard(
+                        key: ValueKey('$role-${_date(_day)}'),
+                        items: _items!,
+                        scope: 'Resumen del día seleccionado · horario de Perú',
+                        showFinancial: !specialist,
+                      )
+                    else const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator())),
+                  ],
+                ),
+              ),
+            ),
+          )),
+    );
   }
 }
 
