@@ -19,7 +19,9 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Xcode y Flutter
         shell: bash
         run: |
@@ -38,7 +40,17 @@ jobs:
           flutter pub get --enforce-lockfile
           flutter analyze --no-fatal-infos --no-fatal-warnings
       - name: Compilar dispositivo iOS (sin firma)
-        run: flutter build ios --release --no-codesign
+        run: |
+          flutter build ios --release --no-codesign \
+            --dart-define=OCEAN_GROUP_BOOKING=true \
+            --dart-define=OCEAN_GROUP_RECEIPTS=true \
+            --dart-define=OCEAN_PROFILE_PREFERENCES=true \
+            --dart-define=OCEAN_CAMPAIGN_DRAFTS=true \
+            --dart-define=OCEAN_CAMPAIGN_PUBLISH=true \
+            --dart-define=OCEAN_OPERATOR_ROLES=true \
+            --dart-define=OCEAN_ADMIN_DAILY_AGENDA=true \
+            --dart-define=OCEAN_NOTIFICATION_CENTER=true \
+            --dart-define=OCEAN_AVAILABILITY_WATCHES=true
       - name: Empaquetar y verificar
         shell: bash
         run: |
@@ -54,7 +66,7 @@ jobs:
           unzip -tq build/ios/ipa/Ocean-iOS-SIN-FIRMA.ipa
           cd build/ios/ipa
           shasum -a 256 Ocean-iOS-SIN-FIRMA.ipa > SHA256SUMS.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: Ocean-iOS-SIN-FIRMA
           path: build/ios/ipa/

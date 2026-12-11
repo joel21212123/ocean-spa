@@ -1,6 +1,6 @@
 workflows:
   ocean-ios-check:
-    name: Ocean - comprobar iOS y empaquetar IPA sin firma
+    name: Ocean Review - comprobar iOS y empaquetar IPA sin firma
     instance_type: mac_mini_m2
     max_build_duration: 90
     environment:
@@ -18,9 +18,19 @@ workflows:
       - name: Analizar codigo
         script: flutter analyze --no-fatal-infos --no-fatal-warnings
       - name: Pruebas de cliente
-        script: flutter test test/cart_planner_test.dart test/ocean_web_layout_test.dart test/ocean_booking_ui_test.dart test/appointment_filters_test.dart test/seasonal_campaigns_test.dart
+        script: flutter test test/cart_planner_test.dart test/ocean_web_layout_test.dart test/ocean_booking_ui_test.dart test/appointment_filters_test.dart test/seasonal_campaigns_test.dart test/agenda_dashboard_test.dart test/group_payment_ui_policy_test.dart
       - name: Compilar iOS sin firma
-        script: flutter build ios --release --no-codesign
+        script: |
+          flutter build ios --release --no-codesign \
+            --dart-define=OCEAN_GROUP_BOOKING=true \
+            --dart-define=OCEAN_GROUP_RECEIPTS=true \
+            --dart-define=OCEAN_PROFILE_PREFERENCES=true \
+            --dart-define=OCEAN_CAMPAIGN_DRAFTS=true \
+            --dart-define=OCEAN_CAMPAIGN_PUBLISH=true \
+            --dart-define=OCEAN_OPERATOR_ROLES=true \
+            --dart-define=OCEAN_ADMIN_DAILY_AGENDA=true \
+            --dart-define=OCEAN_NOTIFICATION_CENTER=true \
+            --dart-define=OCEAN_AVAILABILITY_WATCHES=true
       - name: Empaquetar y comprobar el IPA sin firma
         script: |
           set -euo pipefail
@@ -39,7 +49,7 @@ workflows:
       - /tmp/xcodebuild_logs/*.log
 
   ocean-ios-signed-development:
-    name: Ocean - IPA firmado para dispositivos registrados
+    name: Ocean Review - IPA firmado para dispositivos registrados
     instance_type: mac_mini_m2
     max_build_duration: 90
     environment:
@@ -61,7 +71,17 @@ workflows:
           xcode-project use-profiles
           test -s /Users/builder/export_options.plist
       - name: Generar IPA firmado
-        script: flutter build ipa --release --export-options-plist=/Users/builder/export_options.plist
+        script: |
+          flutter build ipa --release --export-options-plist=/Users/builder/export_options.plist \
+            --dart-define=OCEAN_GROUP_BOOKING=true \
+            --dart-define=OCEAN_GROUP_RECEIPTS=true \
+            --dart-define=OCEAN_PROFILE_PREFERENCES=true \
+            --dart-define=OCEAN_CAMPAIGN_DRAFTS=true \
+            --dart-define=OCEAN_CAMPAIGN_PUBLISH=true \
+            --dart-define=OCEAN_OPERATOR_ROLES=true \
+            --dart-define=OCEAN_ADMIN_DAILY_AGENDA=true \
+            --dart-define=OCEAN_NOTIFICATION_CENTER=true \
+            --dart-define=OCEAN_AVAILABILITY_WATCHES=true
       - name: Comprobar artefacto
         script: |
           set -euo pipefail
@@ -73,3 +93,4 @@ workflows:
     artifacts:
       - build/ios/ipa/*.ipa
       - /tmp/xcodebuild_logs/*.log
+

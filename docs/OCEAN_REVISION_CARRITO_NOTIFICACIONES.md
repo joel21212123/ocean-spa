@@ -1,6 +1,6 @@
 # Ocean — revisión de mejoras de diciembre
 
-Rama `review/ocean-carrito-notificaciones`. Conserva funcionamiento existente, sin despliegue de hosting ni cambios a la base en vivo.
+Rama `review/ocean-carrito-notificaciones`. Conserva funcionamiento existente, sin despliegue de hosting. Las migraciones aditivas 01–09, 11 y 12 ya están instaladas y verificadas en Ocean. Los apartados fechados registran la evolución histórica; el estado vigente aparece al final.
 
 | Módulo | Qué incluye esta revisión | Validación pendiente |
 |---|---|---|
@@ -65,3 +65,15 @@ Nuevo flag de revisión `OCEAN_ADMIN_DAILY_AGENDA=true`, requiere `OCEAN_OPERATO
 
 ## Pago online conjunto (preparado, deshabilitado por defecto)
 Nuevo flag `OCEAN_GROUP_ONLINE` requiere carrito y recibos, sólo se puede habilitar con la migración 13 y backend sandbox autorizado. No se añade a las compilaciones que apuntan al proyecto Ocean en vivo. La pantalla muestra el estado del grupo, un único checkout, consulta segura del resultado sin volver a cargar, y retirada de un intento todavía sin cargo. Las citas bloqueadas por un grupo no ofrecen el checkout individual. No se habilita en el APK demo, ni se ha realizado un pago real.
+
+## Estado vigente del 11/12/2026
+
+- La base de Ocean (proyecto `egdyxfewvixvtgytdlhd`) ya tiene las migraciones 01–09, 11 y 12, comprobadas con catálogo y pruebas negativas de autorización. El pago agrupado local y la agenda son compatibles con este esquema; no se ha efectuado un pago real ni dado de alta un trabajador sin autorización.
+- La CI SQL del API **48787581526** concluyó satisfactoriamente, incluyendo agenda con 25 citas sintéticas, permisos por rol, bloqueo concurrente del pago conjunto/individual, devoluciones acumuladas sintéticas y consentimiento/deduplicación/revocación de avisos. El esquema 13/14 no se aplica a la base real hasta validar servicios externos.
+- La rama de revisión estable mantiene las funciones online nuevas apagadas por defecto. El SDK de avisos se probó en una rama aislada `review/ocean-push-sdk-lock`: Firebase Core 5.2.0, Auth 7.1.0, Messaging 17.1.0 y Shared Preferences 2.5.6. La resolución reproducible del lockfile se confirmó con `flutter pub get --enforce-lockfile` (ejecución 48787160888). Web: análisis, pruebas y los dos builds pasaron (job 149993176186). El SDK actualizado exige Android 7.0/API 24 o superior, iOS 15 o superior.
+- Avisos remotos: consentimiento explícito por instalación y categorías separadas (citas, promociones); marketing además requiere el consentimiento global de Cuenta. El registro FID sólo se crea después del permiso del sistema. Se intenta revocar al cerrar sesión, y no se muestran datos de citas en la pantalla bloqueada. Se mantiene aviso local cuando el remoto no se habilita, centro de avisos en web y la opción de avisar sobre huecos nuevos. Push web queda pendiente de VAPID y service worker.
+- No activar `OCEAN_REMOTE_PUSH` ni `OCEAN_GROUP_ONLINE` en un build que apunte a Ocean real hasta instalar/validar las migraciones correspondientes, configurar FCM/APNs y scheduler o Culqi sandbox, según el módulo, y realizar las pruebas externas. Ninguna de las pruebas simuladas verifica una entrega push ni un cargo real.
+- No fusionar ni desplegar automáticamente por el éxito de compilación. Aceptación operativa: propietario/recepción/especialista/cliente en móvil y web, doble reserva, revocación, reintento y errores de red. Mantener disponible el build anterior como reversión. La firma de distribución Android y el perfil de desarrollo iOS se gestionan de forma separada; el IPA unsigned es únicamente un artefacto de compilación.
+
+### Build iOS de revisión
+GitHub Actions y ambos flujos Codemagic (comprobación sin firma y desarrollo firmado) usan el mismo conjunto de nueve flags ya compatible con la base de Ocean que el preview de Android/web. Los dos flags de pago online agrupado y push remoto se mantienen apagados. Esto permite verificar las pantallas nuevas en un iPhone autorizado, no sólo la compilación de la app anterior. Los scripts se validaron sintácticamente; la instalación con firma depende de identidad y perfil Apple.
