@@ -68,7 +68,13 @@
 		</array>
 		<key>UIStatusBarHidden</key>
 		<false/>
-	<key>NSPhotoLibraryUsageDescription</key>
+	<key>FirebaseMessagingInstallationIdEnabled</key>
+<true/>
+<key>FirebaseMessagingAutoInitEnabled</key>
+<false/>
+<key>UIBackgroundModes</key>
+<array><string>remote-notification</string></array>
+<key>NSPhotoLibraryUsageDescription</key>
 <string>Seleccionar fotos para los servicios del spa.</string>
 </dict>
 </plist>

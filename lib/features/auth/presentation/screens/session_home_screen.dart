@@ -1,17 +1,27 @@
+import 'dart:async';
+
 // Presenta el inicio después de preparar la sesión con la API.
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import '../../../../core/layout/ocean_web_layout.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 
 import '../../../admin/presentation/admin_services_screen.dart';
+import '../../../admin/operators/operator_panel.dart';
+import '../../../reminders/notification_center.dart';
+import '../../../reminders/push_device.dart';
+import '../../../reminders/push_settings_screen.dart';
 import '../../../appointments/presentation/appointments_screen.dart';
+import '../../../reminders/appointment_reminders.dart';
+import '../../../cart/cart_screen.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../catalog/presentation/widgets/catalog_content.dart';
 import '../../../profile/data/customer_profile.dart';
 import '../../../profile/presentation/profile_screen.dart';
+import '../../../profile/presentation/personal_preferences_screen.dart';
 import '../../data/services/api_session_service.dart';
 import '../controllers/ctrl_api_session.dart';
 import '../controllers/ctrl_register.dart';
@@ -33,6 +43,50 @@ class _SessionHomeScreenState extends ConsumerState<SessionHomeScreen> {
   bool _signingOut = false;
   String? _signOutError;
 
+  StreamSubscription<RemoteMessage>? _pushForeground;
+  StreamSubscription<RemoteMessage>? _pushOpened;
+
+  @override
+  void initState() {
+    super.initState();
+    if(!OceanPushDevice.supported)return;
+    final uid=FirebaseAuth.instance.currentUser?.uid;
+    bool same()=>mounted && uid!=null && FirebaseAuth.instance.currentUser?.uid==uid;
+    _pushForeground=FirebaseMessaging.onMessage.listen((_){
+      if(!mounted || !same() || _signingOut)return;
+      ref.invalidate(oceanNoticeProvider);
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content:Text('Tienes un aviso de Ocean. Consulta el centro de avisos.')));
+    });
+    void route(RemoteMessage message){
+      if(!same() || _signingOut)return;
+      ref.invalidate(oceanNoticeProvider);
+      if(message.data['route']=='appointments'){
+        _select(2);
+      } else if(message.data['route']=='notifications'){
+        Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>const NotificationCenterScreen()));
+      }
+    }
+    _pushOpened=FirebaseMessaging.onMessageOpenedApp.listen(route);
+    WidgetsBinding.instance.addPostFrameCallback((_)async{
+      if(!same())return;
+      try{
+        await ref.read(apiSessionProvider.future);
+        if(!same())return;
+        final initial=await FirebaseMessaging.instance.getInitialMessage();
+        if(initial!=null)route(initial);
+        if(same())await OceanPushDevice.restore();
+      }catch(_){}
+    });
+  }
+
+  @override
+  void dispose(){
+    _pushForeground?.cancel();
+    _pushOpened?.cancel();
+    super.dispose();
+  }
+
   // Cierra la cuenta antes de regresar al acceso.
   Future<void> _signOut() async {
     if (_signingOut) {
@@ -45,6 +99,8 @@ class _SessionHomeScreenState extends ConsumerState<SessionHomeScreen> {
     });
 
     try {
+      await AppointmentReminders.cancelAll();
+      await OceanPushDevice.beforeSignOut();
       await ref.read(authServiceProvider).signOut();
 
       if (!mounted) {
@@ -166,8 +222,32 @@ class _SessionHomeScreenState extends ConsumerState<SessionHomeScreen> {
               }
             },
           ),
+          if (oceanProfilePreferences) ...[
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.tune),
+              title: const Text('Preferencias personales'),
+              subtitle: const Text('Alias, identidad, cumpleaños y avisos voluntarios'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => const PersonalPreferencesScreen(),
+              )),
+            ),
+          ],
           const Divider(height: 28),
           const AdminEntry(),
+          if (oceanOperatorRoles) ...[
+            const OperatorEntry(),
+            if (user != null) ExpansionTile(
+              tilePadding:EdgeInsets.zero,
+              title:const Text('Identificador de mi cuenta'),
+              subtitle:const Text('Para vincular una cuenta de trabajador'),
+              children:[SelectableText(user.uid)],
+            ),
+          ],
+          if (oceanNotificationCenter) const NotificationCenterEntry(),
+          const RemotePushEntry(),
+
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.event_note_outlined),
@@ -227,6 +307,7 @@ class _SessionHomeScreenState extends ConsumerState<SessionHomeScreen> {
                 backgroundColor: const Color(0xFFFFFCFA),
                 surfaceTintColor: Colors.transparent,
                 titleSpacing: 20,
+                actions: [if (showNavigation && oceanNotificationCenter) const NotificationCenterButton(),if (showNavigation) const OceanCartButton()],
                 title: Row(
                   children: [
                     Image.asset(
@@ -362,3 +443,5 @@ class _SessionHomeScreenState extends ConsumerState<SessionHomeScreen> {
     );
   }
 }
+
+

@@ -10,6 +10,7 @@ import '../controllers/ctrl_favorites.dart';
 import 'service_availability.dart';
 import 'service_gallery.dart';
 import 'booking_summary.dart';
+import '../../../cart/cart_screen.dart';
 
 const _ink = Color(0xFF362637);
 const _muted = Color(0xFF776D78);
@@ -572,6 +573,21 @@ class _ServiceScreen extends ConsumerWidget {
               Chip(label: Text(item.priceLabel), backgroundColor: _soft),
             ],
           ),
+          const SizedBox(height: 16),
+          OutlinedButton.icon(
+            icon: const Icon(Icons.add_shopping_cart_outlined),
+            label: const Text('Añadir al carrito'),
+            onPressed: () {
+              final added = ref.read(oceanCartProvider.notifier).add(item);
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                content: Text(added ? 'Servicio añadido. Puedes seguir explorando.' : 'No se pudo añadir. El carrito admite hasta ocho servicios.'),
+                action: added ? SnackBarAction(label: 'Ver carrito', onPressed: () {
+                  if (!context.mounted) return;
+                  Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const OceanCartScreen()));
+                }) : null,
+              ));
+            },
+          ),
           if (item.description.trim().isNotEmpty) ...[
             const SizedBox(height: 24),
             const Text(
@@ -622,6 +638,7 @@ class _ServiceScreen extends ConsumerWidget {
         backgroundColor: _canvas,
         title: Text(item.category),
         actions: [
+          const OceanCartButton(),
           Padding(
             padding: const EdgeInsets.only(right: 12),
             child: _FavoriteButton(serviceId: item.id),

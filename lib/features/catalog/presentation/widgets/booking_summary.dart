@@ -14,10 +14,12 @@ class BookingSummaryScreen extends ConsumerStatefulWidget {
   const BookingSummaryScreen({
     required this.item,
     required this.slot,
+    this.onBooked,
     super.key,
   });
   final CatalogItem item;
   final ServiceSlot slot;
+  final VoidCallback? onBooked;
 
   @override
   ConsumerState<BookingSummaryScreen> createState() =>
@@ -183,7 +185,11 @@ class _BookingSummaryScreenState extends ConsumerState<BookingSummaryScreen> {
                     payOnline: _online == true,
                     item: item,
                     slot: slot,
-                    onRecorded: () => setState(() => _recorded = true),
+                    canReserve: stillAvailable,
+                    onRecorded: () {
+                      setState(() => _recorded = true);
+                      widget.onBooked?.call();
+                    },
                     onBusy: (value) => setState(() => _saving = value),
                   ),
                   const SizedBox(height: 16),
