@@ -12,6 +12,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'dart:async';
 
 import '../../../auth/presentation/controllers/ctrl_api_session.dart';
+import '../../../reminders/notification_center.dart';
 
 typedef AvailabilityRequest = ({String serviceId, String date, String userId});
 
@@ -103,6 +104,10 @@ class _ServiceAvailabilityState extends ConsumerState<ServiceAvailability>
   String? _selectedSpecialist;
   String? _selectedTime;
   String? _notice;
+  bool _watchSlots = false;
+  bool _savingWatch = false;
+  String? _watchSpecialist;
+  Set<String>? _lastWatchedSlots;
   int _visibleCount = 6;
 
   static const _soft = Color(0xFFF2EAF0);
@@ -251,6 +256,8 @@ class _ServiceAvailabilityState extends ConsumerState<ServiceAvailability>
       _selectedTime = null;
       _visibleCount = 6;
       _notice = null;
+      _watchSlots = false;
+      _lastWatchedSlots = null;
     });
   }
 
@@ -287,6 +294,45 @@ class _ServiceAvailabilityState extends ConsumerState<ServiceAvailability>
     });
   }
 
+  void _compareWatchedSlots(List<ServiceSlot> slots) {
+    if (!_watchSlots) return;
+    final current = slots.where((slot) => _watchSpecialist == null || slot.specialistId == _watchSpecialist)
+        .map((slot) => '${slot.specialistId}|${slot.timeKey}').toSet();
+    final before = _lastWatchedSlots;
+    _lastWatchedSlots = current;
+    if (before == null || !mounted || ModalRoute.of(context)?.isCurrent != true) return;
+    if (current.difference(before).isNotEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Se abrió un nuevo horario. Consulta la disponibilidad antes de reservar.'),
+      ));
+    } else if (before.isNotEmpty && current.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('La disponibilidad del especialista cambió. Elige otra opción.'),
+      ));
+    }
+  }
+
+  Future<void> _saveWatch(String uid) async {
+    if (_savingWatch || FirebaseAuth.instance.currentUser?.uid != uid) return;
+    final date=_dateKey(_date);
+    final specialist=_selectedSpecialist;
+    setState(()=>_savingWatch=true);
+    try {
+      await ref.read(apiSessionProvider.future);
+      if(!mounted || FirebaseAuth.instance.currentUser?.uid!=uid)return;
+      await Supabase.instance.client.rpc('ocean_watch_availability',params:{
+        'p_service':widget.serviceId,'p_day':date,'p_specialist':specialist,
+      }).timeout(const Duration(seconds:25));
+      if(mounted && FirebaseAuth.instance.currentUser?.uid==uid){
+        ref.invalidate(oceanWatchListProvider);
+        ref.invalidate(oceanNoticeProvider);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Aviso guardado para $date. Consulta Centro de avisos cuando vuelvas a Ocean.')));
+      }
+    }catch(e){
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e is PostgrestException && e.code=='22023'?e.message:'No pudimos guardar el aviso. Reintentar no duplica la suscripción.')));
+    }finally{if(mounted)setState(()=>_savingWatch=false);}
+  }
+
   @override
   Widget build(BuildContext context) {
     final userId = FirebaseAuth.instance.currentUser?.uid;
@@ -303,6 +349,7 @@ class _ServiceAvailabilityState extends ConsumerState<ServiceAvailability>
         final slots = next.asData?.value;
         if (slots != null) {
           _checkSelection(slots);
+          _compareWatchedSlots(slots);
         }
       }
     });
@@ -388,6 +435,15 @@ class _ServiceAvailabilityState extends ConsumerState<ServiceAvailability>
           data: (slots) =>
               _buildOptions(slots, updating: availability.isLoading),
         ),
+        if (oceanAvailabilityWatches) ...[
+          const SizedBox(height:12),
+          OutlinedButton.icon(
+            onPressed:_savingWatch || availability.asData==null?null:()=>_saveWatch(userId),
+            icon:const Icon(Icons.notifications_active_outlined),
+            label:Text(_savingWatch?'Guardando aviso…':_selectedSpecialist==null?'Guardar aviso de nuevos horarios':'Guardar aviso de este especialista'),
+          ),
+          const Text('Ocean comprobará posibles nuevos horarios al abrir la aplicación. Puedes retirar tus avisos en el Centro de avisos. No reserva el turno.',style:TextStyle(color:_muted,fontSize:12)),
+        ],
       ],
     );
   }
@@ -581,6 +637,23 @@ class _ServiceAvailabilityState extends ConsumerState<ServiceAvailability>
               label: const Text('Continuar a la revisión'),
             ),
         ],
+        const SizedBox(height: 12),
+        SwitchListTile.adaptive(
+          contentPadding: EdgeInsets.zero,
+          value: _watchSlots,
+          title: const Text('Avisarme de nuevos horarios'),
+          subtitle: Text(_watchSlots && _watchSpecialist != null
+            ? 'Vigilando el especialista elegido mientras esta pantalla está abierta.'
+            : 'Aviso en pantalla, para esta fecha. No garantiza un cupo.'),
+          onChanged: (value) {
+            setState(() {
+              _watchSlots = value;
+              _watchSpecialist = value ? _selectedSpecialist : null;
+              _lastWatchedSlots = null;
+            });
+            if (value) _compareWatchedSlots(slots);
+          },
+        ),
         const SizedBox(height: 16),
         const Text(
           'La disponibilidad se actualiza automáticamente '
@@ -592,3 +665,4 @@ class _ServiceAvailabilityState extends ConsumerState<ServiceAvailability>
     );
   }
 }
+

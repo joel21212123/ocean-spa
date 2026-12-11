@@ -1,0 +1,38 @@
+name: Ocean - Resolver SDK de avisos
+on:
+  push:
+    branches: [review/ocean-push-sdk-lock]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Flutter 3.47.5
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init "$RUNNER_TEMP/flutter"
+          git -C "$RUNNER_TEMP/flutter" remote add origin https://github.com/flutter/flutter.git
+          git -C "$RUNNER_TEMP/flutter" fetch --depth=1 origin refs/tags/3.47.5:refs/tags/3.47.5
+          git -C "$RUNNER_TEMP/flutter" checkout -b stable 3.47.5
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - name: Resolver lockfile
+        run: flutter pub get
+      - name: Verificar lockfile exacto
+        run: flutter pub get --enforce-lockfile
+      - name: Exportar solo lockfile público
+        shell: bash
+        run: |
+          sha256sum pubspec.lock
+          base64 -w 76 pubspec.lock | sed 's/^/LOCKFILE_CHUNK:/'
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Ocean-FCM-Lockfile
+          path: pubspec.lock
+          retention-days: 7

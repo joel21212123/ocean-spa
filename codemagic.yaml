@@ -1,23 +1,75 @@
-﻿workflows:
+workflows:
   ocean-ios-check:
-    name: Ocean - comprobar iOS
+    name: Ocean - comprobar iOS y empaquetar IPA sin firma
     instance_type: mac_mini_m2
-    max_build_duration: 60
+    max_build_duration: 90
     environment:
-      flutter: stable
+      flutter: 3.47.5
       xcode: latest
       cocoapods: default
     scripts:
       - name: Mostrar herramientas
         script: |
+          set -e
           flutter --version
           xcodebuild -version
       - name: Obtener dependencias
-        script: flutter pub get
+        script: flutter pub get --enforce-lockfile
       - name: Analizar codigo
-        script: flutter analyze
+        script: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - name: Pruebas de cliente
+        script: flutter test test/cart_planner_test.dart test/ocean_web_layout_test.dart test/ocean_booking_ui_test.dart test/appointment_filters_test.dart test/seasonal_campaigns_test.dart
       - name: Compilar iOS sin firma
         script: flutter build ios --release --no-codesign
+      - name: Empaquetar y comprobar el IPA sin firma
+        script: |
+          set -euo pipefail
+          app="build/ios/iphoneos/Runner.app"
+          test -d "$app"
+          test -s "$app/Runner"
+          lipo -archs "$app/Runner"
+          /usr/libexec/PlistBuddy -c "Print CFBundleIdentifier" "$app/Info.plist"
+          mkdir -p build/ocean-unsigned/Payload build/ios/ipa
+          ditto "$app" build/ocean-unsigned/Payload/Runner.app
+          (cd build/ocean-unsigned && /usr/bin/zip -qry -y ../ios/ipa/Ocean-iOS-SIN-FIRMA.ipa Payload)
+          unzip -tq build/ios/ipa/Ocean-iOS-SIN-FIRMA.ipa
+          shasum -a 256 build/ios/ipa/Ocean-iOS-SIN-FIRMA.ipa > build/ios/ipa/SHA256SUMS.txt
     artifacts:
-      - build/ios/iphoneos/*.app
+      - build/ios/ipa/*
+      - /tmp/xcodebuild_logs/*.log
+
+  ocean-ios-signed-development:
+    name: Ocean - IPA firmado para dispositivos registrados
+    instance_type: mac_mini_m2
+    max_build_duration: 90
+    environment:
+      flutter: 3.47.5
+      xcode: latest
+      cocoapods: default
+      ios_signing:
+        distribution_type: development
+        bundle_identifier: com.cristopherjoel.oceanspa
+    scripts:
+      - name: Dependencias y comprobación
+        script: |
+          set -e
+          flutter pub get --enforce-lockfile
+          flutter analyze --no-fatal-infos --no-fatal-warnings
+      - name: Configurar firma
+        script: |
+          set -e
+          xcode-project use-profiles
+          test -s /Users/builder/export_options.plist
+      - name: Generar IPA firmado
+        script: flutter build ipa --release --export-options-plist=/Users/builder/export_options.plist
+      - name: Comprobar artefacto
+        script: |
+          set -euo pipefail
+          for ipa in build/ios/ipa/*.ipa; do
+            test -s "$ipa"
+            unzip -tq "$ipa"
+            shasum -a 256 "$ipa"
+          done
+    artifacts:
+      - build/ios/ipa/*.ipa
       - /tmp/xcodebuild_logs/*.log

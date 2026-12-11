@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/network/api_config.dart';
 import '../../core/widgets/ocean_web_booking.dart';
+import '../cart/group_receipt_screen.dart';
 
 // La variante de presentación no puede iniciar pagos electrónicos.
 const oceanDemo = bool.fromEnvironment('OCEAN_DEMO', defaultValue: false);
@@ -17,6 +18,7 @@ String paymentMoney(dynamic cents) => cents == null
     ? 'Por cotizar'
     : 'S/ ${((cents as num) / 100).toStringAsFixed(2)}';
 String paymentLabel(Map<String, dynamic> p) {
+  if (p.isEmpty) return 'Estado de pago aún no consultado';
   if (p['disputed'] == true) {
     return 'Pago en revision · Consulta con el spa';
   }
@@ -145,18 +147,37 @@ class _PaymentScreenState extends State<PaymentScreen>
       _error = null;
     });
     try {
+      // Una conciliación temporalmente fallida no impide consultar el estado
+      // persistido de la reserva. No se reenvía ningún cargo desde aquí.
+      String? syncWarning;
       if (_session != null) {
-        await _api('status', post: true, body: {'session': _session});
+        try {
+          await _api('status', post: true, body: {'session': _session});
+        } catch (_) {
+          syncWarning = 'El proveedor aún no confirma el resultado. No repitas el pago.';
+        }
       }
+      if (!mounted || FirebaseAuth.instance.currentUser?.uid != _uid) return;
       final result = await Supabase.instance.client
           .rpc('ocean_payment_status', params: {'p_id': widget.appointmentId})
           .timeout(const Duration(seconds: 30));
-      final summary = await _api('appointments/${widget.appointmentId}');
-      if (mounted && FirebaseAuth.instance.currentUser?.uid == _uid) {
-        setState(() {
-          _status = Map<String, dynamic>.from(result as Map);
-          _summary = summary;
-        });
+      if (!mounted || FirebaseAuth.instance.currentUser?.uid != _uid) return;
+      setState(() {
+        _status = Map<String, dynamic>.from(result as Map);
+        _error = syncWarning;
+      });
+      try {
+        final summary = await _api('appointments/${widget.appointmentId}');
+        if (mounted && FirebaseAuth.instance.currentUser?.uid == _uid) {
+          setState(() => _summary = summary);
+        }
+      } catch (_) {
+        if (mounted && FirebaseAuth.instance.currentUser?.uid == _uid) {
+          setState(() {
+            _summary = null;
+            _error = syncWarning ?? 'La cita existe. No pudimos consultar su importe ahora. Actualiza antes de pagar.';
+          });
+        }
       }
     } catch (e) {
       if (mounted) {
@@ -174,7 +195,7 @@ class _PaymentScreenState extends State<PaymentScreen>
   }
 
   Future<void> _open() async {
-    if (oceanDemo || _busy) {
+    if (oceanDemo || _busy || _status['groupActive']==true) {
       return;
     }
     setState(() {
@@ -254,6 +275,7 @@ class _PaymentScreenState extends State<PaymentScreen>
   Widget build(BuildContext context) {
     final s = _summary;
     final paid = _status['paid'] == true;
+    final fixedTotal = s?['total'];
     return Scaffold(
       appBar: AppBar(
         title: const Text('Tu pago'),
@@ -331,8 +353,17 @@ class _PaymentScreenState extends State<PaymentScreen>
                 padding: EdgeInsets.symmetric(vertical: 12),
                 child: Text('Demostración: el pago online está desactivado. No se realizan cargos.'),
               ),
-            if (!oceanDemo && !paid &&
+            if (_status['groupActive']==true) ...[
+              const Text('Esta cita pertenece a un pago conjunto. Revisa el resumen de la visita antes de intentar otro cobro.'),
+              if(oceanGroupReceipts)
+                OutlinedButton.icon(onPressed:_busy?null:()=>Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder:(_)=>GroupReceiptScreen(appointmentId:widget.appointmentId))),
+                  icon:const Icon(Icons.receipt_long_outlined),label:const Text('Consultar visita agrupada')),
+            ],
+            if (!oceanDemo && !paid && _status['groupActive']!=true &&
                 s != null &&
+                _error == null &&
+                fixedTotal is num && fixedTotal > 0 &&
                 s['status'] == 'confirmed' &&
                 ![
                   'refunded',
@@ -377,3 +408,4 @@ class _PaymentScreenState extends State<PaymentScreen>
     );
   }
 }
+

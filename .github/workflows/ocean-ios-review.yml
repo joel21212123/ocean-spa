@@ -1,0 +1,64 @@
+name: Ocean - Compilación iOS sin firma
+on:
+  push:
+    branches: [review/ocean-carrito-notificaciones, review/ocean-push-sdk-lock]
+    paths:
+      - 'ios/**'
+      - 'lib/**'
+      - 'pubspec.*'
+      - 'codemagic.yaml'
+      - '.github/workflows/ocean-ios-review.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ocean-ios-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Xcode y Flutter
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          git init "$RUNNER_TEMP/flutter"
+          git -C "$RUNNER_TEMP/flutter" remote add origin https://github.com/flutter/flutter.git
+          git -C "$RUNNER_TEMP/flutter" fetch --depth=1 origin refs/tags/3.47.5:refs/tags/3.47.5
+          git -C "$RUNNER_TEMP/flutter" checkout -b stable 3.47.5
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - name: Preparar dependencias
+        run: |
+          flutter --version
+          flutter config --no-analytics
+          flutter precache --ios
+          flutter pub get --enforce-lockfile
+          flutter analyze --no-fatal-infos --no-fatal-warnings
+      - name: Compilar dispositivo iOS (sin firma)
+        run: flutter build ios --release --no-codesign --dart-define=OCEAN_REMOTE_PUSH=true --dart-define=OCEAN_NOTIFICATION_CENTER=true --dart-define=OCEAN_PROFILE_PREFERENCES=true
+      - name: Empaquetar y verificar
+        shell: bash
+        run: |
+          set -euo pipefail
+          app="build/ios/iphoneos/Runner.app"
+          test -d "$app"
+          test -s "$app/Runner"
+          lipo -archs "$app/Runner"
+          /usr/libexec/PlistBuddy -c "Print CFBundleIdentifier" "$app/Info.plist"
+          mkdir -p build/ocean-unsigned/Payload build/ios/ipa
+          ditto "$app" build/ocean-unsigned/Payload/Runner.app
+          (cd build/ocean-unsigned && /usr/bin/zip -qry -y ../ios/ipa/Ocean-iOS-SIN-FIRMA.ipa Payload)
+          unzip -tq build/ios/ipa/Ocean-iOS-SIN-FIRMA.ipa
+          cd build/ios/ipa
+          shasum -a 256 Ocean-iOS-SIN-FIRMA.ipa > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Ocean-iOS-SIN-FIRMA
+          path: build/ios/ipa/
+          if-no-files-found: error
+          retention-days: 30
