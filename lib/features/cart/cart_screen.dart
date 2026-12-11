@@ -31,7 +31,9 @@ class OceanCart extends Notifier<List<CartLine>> {
 
   bool add(CatalogItem item) {
     if (_uid == null || FirebaseAuth.instance.currentUser?.uid != _uid ||
-        state.length >= 8) return false;
+        state.length >= 8) {
+      return false;
+    }
     state = [...state, CartLine(++_sequence, item)];
     return true;
   }
@@ -180,7 +182,9 @@ class _OceanCartScreenState extends ConsumerState<OceanCartScreen> {
   Future<void> _confirm(List<CartLine> lines) async {
     final plan = _selected;
     if (!oceanGroupBooking || !_sameUser || _busy || plan == null ||
-        _loadedKey != _signature(lines) || cartTotal(lines) == null) return;
+        _loadedKey != _signature(lines) || cartTotal(lines) == null) {
+      return;
+    }
     final request = _request ??= _requestId();
     setState(() { _busy = true; _message = null; });
     bool submitted = false;
@@ -244,8 +248,10 @@ class _OceanCartScreenState extends ConsumerState<OceanCartScreen> {
     final signature = _signature(lines);
     final locked = _busy || _uncertainPlan != null;
     final ready = _loadedKey == signature;
-    if (!_sameUser) return Scaffold(appBar: AppBar(title: const Text('Carrito')),
-      body: const Center(child: Text('La sesión cambió. Vuelve al inicio.')));
+    if (!_sameUser) {
+      return Scaffold(appBar: AppBar(title: const Text('Carrito')),
+        body: const Center(child: Text('La sesión cambió. Vuelve al inicio.')));
+    }
     if (_recorded != null) {
       return Scaffold(appBar: AppBar(title: const Text('Visita registrada')),
         body: ListView(padding: const EdgeInsets.all(24), children: [

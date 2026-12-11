@@ -52,7 +52,9 @@ class _AdminCampaignState extends ConsumerState<AdminCampaignScreen> {
     'discount_percent':_percent,'starts_on':_date(_from),'ends_on':_date(_to)};
   Future<void> _save()async{
     if(_busy||!_identity||_selected.isEmpty||_selected.length>100||_title.text.trim().isEmpty||_title.text.runes.length>100||_to.isBefore(_from)||
-       ref.read(adminRoleProvider).asData?.value==null)return;
+       ref.read(adminRoleProvider).asData?.value==null) {
+      return;
+    }
     final snapshot=_snapshot();
     setState((){_busy=true;_status=null;});
     try{
@@ -61,15 +63,19 @@ class _AdminCampaignState extends ConsumerState<AdminCampaignScreen> {
           .select('id').single().timeout(const Duration(seconds:20));
         snapshot['id']=inserted['id'];
       }
-      if(mounted&&_identity)setState((){
-        _drafts.insert(0,snapshot);
-        _status=oceanCampaignDrafts?'Borrador guardado. Todavía no está publicado.':'Borrador guardado en esta pantalla. No se ha publicado ni persistido.';
-      });
+      if(mounted&&_identity) {
+        setState((){
+          _drafts.insert(0,snapshot);
+          _status=oceanCampaignDrafts?'Borrador guardado. Todavía no está publicado.':'Borrador guardado en esta pantalla. No se ha publicado ni persistido.';
+        });
+      }
     } catch(_){if(mounted)setState(()=>_status='No pudimos guardar el borrador. Reintenta.');}
     finally{if(mounted)setState(()=>_busy=false);}
   }
   Future<void> _load()async{
-    if(_busy||!_identity||!oceanCampaignDrafts||ref.read(adminRoleProvider).asData?.value==null)return;
+    if(_busy||!_identity||!oceanCampaignDrafts||ref.read(adminRoleProvider).asData?.value==null) {
+      return;
+    }
     setState(()=>_busy=true);
     try{
       final rows=await Supabase.instance.client.from('ocean_campaign_drafts')
@@ -83,16 +89,20 @@ class _AdminCampaignState extends ConsumerState<AdminCampaignScreen> {
   }
   Future<void> _rank() async {
     if (_busy || !_identity || !oceanCampaignPublishing ||
-        ref.read(adminRoleProvider).asData?.value == null) return;
+        ref.read(adminRoleProvider).asData?.value == null) {
+      return;
+    }
     setState(() {_busy=true;_status=null;});
     try {
       final value=await Supabase.instance.client.rpc('ocean_admin_popular_services',
         params:{'p_days':90}).timeout(const Duration(seconds:20));
-      if(mounted && _identity) setState(() {
-        _popular.clear();
-        _popular.addAll((value as List).map((r)=>Map<String,dynamic>.from(r as Map)));
-        _status=_popular.isEmpty?'Todavía no hay citas confirmadas o atendidas en los últimos 90 días.':'Ranking actualizado con citas confirmadas y atendidas.';
-      });
+      if(mounted && _identity) {
+        setState(() {
+          _popular.clear();
+          _popular.addAll((value as List).map((r)=>Map<String,dynamic>.from(r as Map)));
+          _status=_popular.isEmpty?'Todavía no hay citas confirmadas o atendidas en los últimos 90 días.':'Ranking actualizado con citas confirmadas y atendidas.';
+        });
+      }
     } catch (_) {
       if(mounted && _identity) setState(()=>_status='No pudimos consultar los servicios más solicitados.');
     } finally {if(mounted) setState(()=>_busy=false);}
@@ -102,7 +112,9 @@ class _AdminCampaignState extends ConsumerState<AdminCampaignScreen> {
     final id=draft['id'];
     if (_busy || !_identity || !oceanCampaignPublishing || id is! String ||
         (draft['published_promotion_id']!=null || draft['published_at']!=null) ||
-        ref.read(adminRoleProvider).asData?.value==null) return;
+        ref.read(adminRoleProvider).asData?.value==null) {
+      return;
+    }
     final accept=await showDialog<bool>(context:context,builder:(context)=>AlertDialog(
       title:const Text('Publicar promoción'),
       content:Text('Publicar ${draft['title']} con ${draft['discount_percent']} % de descuento para ${(draft['service_ids'] as List).length} servicios, del ${draft['starts_on']} al ${draft['ends_on']} (hora de Perú). Se aplicará según las fechas y reglas de Ocean. No enviará avisos automáticamente.'),
@@ -111,20 +123,26 @@ class _AdminCampaignState extends ConsumerState<AdminCampaignScreen> {
         FilledButton(onPressed:()=>Navigator.pop(context,true),child:const Text('Publicar')),
       ]));
     if(!mounted || !_identity || accept!=true || _busy ||
-       ref.read(adminRoleProvider).asData?.value==null)return;
+       ref.read(adminRoleProvider).asData?.value==null) {
+      return;
+    }
     setState((){_busy=true;_status=null;});
     try{
       final result=await Supabase.instance.client.rpc('ocean_publish_campaign',
         params:{'p_draft':id}).timeout(const Duration(seconds:30));
       if(result is! String || result.isEmpty)throw const FormatException('Promoción no confirmada');
-      if(mounted && _identity)setState((){
-        draft['published_promotion_id']=result;
-        draft['published_at']=DateTime.now().toUtc().toIso8601String();
-        _status='Promoción registrada. Se activará según el calendario indicado.';
-      });
+      if(mounted && _identity) {
+        setState((){
+          draft['published_promotion_id']=result;
+          draft['published_at']=DateTime.now().toUtc().toIso8601String();
+          _status='Promoción registrada. Se activará según el calendario indicado.';
+        });
+      }
     }catch(e){
-      if(mounted && _identity)setState(()=>_status=e is PostgrestException && e.code=='22023'
-        ? e.message : 'No pudimos confirmar la publicación. Carga los borradores antes de reintentar; la misma solicitud no duplica promociones.');
+      if(mounted && _identity) {
+        setState(()=>_status=e is PostgrestException && e.code=='22023'
+          ? e.message : 'No pudimos confirmar la publicación. Carga los borradores antes de reintentar; la misma solicitud no duplica promociones.');
+      }
     }finally{if(mounted)setState(()=>_busy=false);}
   }
 

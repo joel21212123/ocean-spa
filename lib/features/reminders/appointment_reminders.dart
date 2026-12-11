@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'push_device.dart';
 
 /// Por dispositivo; no sustituye la consulta actual de Mis citas.
 abstract final class AppointmentReminders {
@@ -50,23 +51,31 @@ class AppointmentReminderButton extends StatefulWidget {
 class _AppointmentReminderButtonState extends State<AppointmentReminderButton> {
   bool _busy = false;
   Future<void> _schedule() async {
-    if (_busy || FirebaseAuth.instance.currentUser?.uid != widget.uid) return;
+    if (_busy || !mounted || FirebaseAuth.instance.currentUser?.uid != widget.uid) return;
     setState(() => _busy = true);
-    bool scheduled = false;
+    String message;
     try {
-      scheduled = await AppointmentReminders.schedule(widget.appointmentId, widget.startsAt);
+      final remote = await OceanPushDevice.localAppointmentAlerts();
+      if (!mounted || FirebaseAuth.instance.currentUser?.uid != widget.uid) return;
+      if (remote) {
+        message = 'Ya tienes recordatorios remotos activados; no se creó otro recordatorio local.';
+      } else {
+        bool scheduled = await AppointmentReminders.schedule(widget.appointmentId, widget.startsAt);
+        if (FirebaseAuth.instance.currentUser?.uid != widget.uid) {
+          await AppointmentReminders.cancel(widget.appointmentId);
+          scheduled = false;
+        }
+        message = scheduled
+            ? 'Recordatorio programado en este dispositivo. Comprueba Mis citas si hay cambios.'
+            : 'No se pudo programar. Revisa el permiso de notificaciones y vuelve a intentar.';
+      }
     } catch (_) {
-      scheduled = false;
+      message = 'No se pudo programar. Revisa el permiso de notificaciones y vuelve a intentar.';
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
-    if (FirebaseAuth.instance.currentUser?.uid != widget.uid) {
-      await AppointmentReminders.cancel(widget.appointmentId);
-      scheduled = false;
-    }
-    if (!mounted) return;
-    setState(() => _busy = false);
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(scheduled
-      ? 'Recordatorio programado en este dispositivo. Comprueba Mis citas si hay cambios.'
-      : 'No se pudo programar. Revisa el permiso de notificaciones y vuelve a intentar.')));
+    if (!mounted || FirebaseAuth.instance.currentUser?.uid != widget.uid) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -96,3 +105,4 @@ class _AppointmentReminderButtonState extends State<AppointmentReminderButton> {
     );
   }
 }
+

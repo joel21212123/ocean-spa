@@ -200,7 +200,7 @@ class _BookingConfirmationState extends ConsumerState<BookingConfirmation> {
               AppointmentReminderButton(
                 appointmentId: _result!,
                 startsAt: widget.slot.startsAt,
-                uid: _uid!,
+                uid: _uid,
               ),
             SelectableText('Codigo: $_result'),
             const SizedBox(height: 16),

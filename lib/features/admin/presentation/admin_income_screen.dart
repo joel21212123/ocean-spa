@@ -82,16 +82,16 @@ class _AdminIncomeState extends ConsumerState<AdminIncomeScreen> {
           FirebaseAuth.instance.currentUser?.uid != _uid ||
           (role != 'owner' && role != 'manager')
         ? const Center(child: Text('Acceso administrativo restringido o en verificación.'))
-        : ref.watch(_incomeLocations(_uid!)).when(
+        : ref.watch(_incomeLocations(_uid)).when(
           loading: () => const Center(child: CircularProgressIndicator()),
-          error: (e,s) => Center(child: TextButton(onPressed: () => ref.invalidate(_incomeLocations(_uid!)),
+          error: (e,s) => Center(child: TextButton(onPressed: () => ref.invalidate(_incomeLocations(_uid)),
             child: const Text('Reintentar consulta de sedes'))),
           data: (locations) {
             if (locations.isEmpty) return const Center(child: Text('No hay sedes disponibles.'));
             final location = locations.any((r) => r['id'] == _location)
                 ? _location! : locations.first['id'] as String;
             final selected = locations.firstWhere((r) => r['id'] == location);
-            final query = (uid: _uid!, location: location, day: _iso(_day));
+            final query = (uid: _uid, location: location, day: _iso(_day));
             final report = ref.watch(_incomeReport(query));
             return SafeArea(child: Align(alignment: Alignment.topCenter,
               child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 900),

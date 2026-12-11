@@ -181,9 +181,11 @@ class _OperatorAgendaState extends ConsumerState<OperatorAgendaScreen> {
       await ref.read(apiSessionProvider.future);
       if (!mounted || !_identity) return;
       await _rpc('ocean_operator_pause', _uid!, {'p_minutes': minutes});
-      if (mounted && _identity) setState(() => _message = minutes == 0
-          ? 'Pausa propia retirada. El horario sigue sujeto a turnos y bloqueos del spa.'
-          : 'Pausa guardada por $minutes minutos.');
+      if (mounted && _identity) {
+        setState(() => _message = minutes == 0
+            ? 'Pausa propia retirada. El horario sigue sujeto a turnos y bloqueos del spa.'
+            : 'Pausa guardada por $minutes minutos.');
+      }
     } catch (e) {
       if (mounted) setState(() => _message = _error(e));
     } finally {
@@ -198,7 +200,9 @@ class _OperatorAgendaState extends ConsumerState<OperatorAgendaScreen> {
   void _selectDay(DateTime day) {
     final today = _today();
     if (day.isBefore(today.subtract(const Duration(days: 31))) ||
-        day.isAfter(today.add(const Duration(days: 90))) || day == _day) return;
+        day.isAfter(today.add(const Duration(days: 90))) || day == _day) {
+      return;
+    }
     _day = day;
     _refresh(clear: true);
   }
@@ -332,7 +336,7 @@ class _OperatorAdminState extends ConsumerState<OperatorAdminScreen>{
   Future<List<Map<String,dynamic>>> _load()async{
     await ref.read(apiSessionProvider.future);
     if(!mounted||_uid==null)throw StateError('Sesión inválida.');
-    final rows=await _rpc('ocean_operator_list',_uid!);
+    final rows=await _rpc('ocean_operator_list',_uid);
     return (rows as List).map((r)=>Map<String,dynamic>.from(r as Map)).toList();
   }
   Future<void> _save(String uid,String role,String? specialist,bool active)async{
@@ -347,7 +351,7 @@ class _OperatorAdminState extends ConsumerState<OperatorAdminScreen>{
     try{
       await ref.read(apiSessionProvider.future);
       if(!mounted)return;
-      await _rpc('ocean_operator_assign',_uid!,{'p_uid':uid.trim(),'p_role':role,'p_specialist':specialist,'p_active':active});
+      await _rpc('ocean_operator_assign',_uid,{'p_uid':uid.trim(),'p_role':role,'p_specialist':specialist,'p_active':active});
       if(mounted)setState(()=>_message='Permisos actualizados.');
     }catch(e){if(mounted)setState(()=>_message=_error(e));}
     finally{if(mounted)setState((){_busy=false;_future=_load();});}

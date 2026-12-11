@@ -34,7 +34,9 @@ List<List<PlannedService>> planCart(
   int limit = 12,
 }) {
   if (lines.isEmpty || lines.length > 8 || limit <= 0 ||
-      lines.any((line) => line.item.minutes <= 0)) return [];
+      lines.any((line) => line.item.minutes <= 0)) {
+    return [];
+  }
   String key(String location, DateTime time) =>
       '$location|${time.toUtc().millisecondsSinceEpoch}';
   final indexed = <Map<String, ServiceSlot>>[];

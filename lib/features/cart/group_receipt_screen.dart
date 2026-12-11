@@ -112,8 +112,10 @@ class _GroupReceiptScreenState extends ConsumerState<GroupReceiptScreen> {
         if(mounted && _identity) _reload();
       }
     } catch (e) {
-      if(mounted && _identity)setState(()=>_message=e is StateError ? e.message.toString()
-        : 'No pudimos confirmar el intento. Actualiza el resumen antes de reintentar.');
+      if(mounted && _identity) {
+        setState(()=>_message=e is StateError ? e.message.toString()
+          : 'No pudimos confirmar el intento. Actualiza el resumen antes de reintentar.');
+      }
     } finally {
       if(mounted && _identity)setState(()=>_busy=false);
     }
@@ -144,8 +146,10 @@ class _GroupReceiptScreenState extends ConsumerState<GroupReceiptScreen> {
       await _api('abandon',post:true);
       if(mounted && _identity)setState(()=>_message='Intento sin cargo retirado. Puedes elegir otra forma de pago.');
     } catch (e) {
-      if(mounted && _identity)setState(()=>_message=e is StateError ? e.message.toString()
-        : 'No se pudo retirar el intento. Consulta primero el resultado.');
+      if(mounted && _identity) {
+        setState(()=>_message=e is StateError ? e.message.toString()
+          : 'No se pudo retirar el intento. Consulta primero el resultado.');
+      }
     } finally {
       if(mounted && _identity){setState(()=>_busy=false);_reload();}
     }
@@ -233,8 +237,10 @@ class _GroupReceiptScreenState extends ConsumerState<GroupReceiptScreen> {
       if(result is! String || result.isEmpty) throw const FormatException('Respuesta incompleta');
       if(mounted && _identity)setState(()=>_message='Pago conjunto registrado. Recibo interno: $result');
     } catch(e) {
-      if(mounted && _identity)setState(()=>_message=e is PostgrestException && e.code=='22023'
-        ? e.message : 'No pudimos confirmar el resultado. Actualiza el recibo antes de registrar otro pago.');
+      if(mounted && _identity) {
+        setState(()=>_message=e is PostgrestException && e.code=='22023'
+          ? e.message : 'No pudimos confirmar el resultado. Actualiza el recibo antes de registrar otro pago.');
+      }
     } finally {
       if(mounted && _identity){
         setState(()=>_busy=false);
@@ -251,11 +257,15 @@ class _GroupReceiptScreenState extends ConsumerState<GroupReceiptScreen> {
       future:_future,builder:(context,snapshot){
         if(!_identity)return const Center(child:Text('La sesión cambió.'));
         if(snapshot.connectionState!=ConnectionState.done)return const Center(child:CircularProgressIndicator());
-        if(snapshot.hasError)return Center(child:TextButton(onPressed:_busy?null:_reload,
-          child:const Text('No pudimos consultar la visita. Reintentar')));
+        if(snapshot.hasError) {
+          return Center(child:TextButton(onPressed:_busy?null:_reload,
+            child:const Text('No pudimos consultar la visita. Reintentar')));
+        }
         final data=snapshot.data;
-        if(data==null)return const Center(child:Padding(padding:EdgeInsets.all(24),
-          child:Text('Esta cita no pertenece a una visita agrupada.')));
+        if(data==null) {
+          return const Center(child:Padding(padding:EdgeInsets.all(24),
+            child:Text('Esta cita no pertenece a una visita agrupada.')));
+        }
         final items=(data['appointments'] as List).map((r)=>Map<String,dynamic>.from(r as Map)).toList();
         final online=data['online'] is Map ? Map<String,dynamic>.from(data['online'] as Map) : <String,dynamic>{};
         final onlineState=online['state'];

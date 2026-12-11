@@ -41,11 +41,11 @@ class _PersonalPreferencesState extends ConsumerState<PersonalPreferencesScreen>
     try {
       if (_uid == null) throw const ProfileException('Vuelve a iniciar sesión.');
       await ref.read(apiSessionProvider.future);
-      CustomerProfiles.checkIdentity(_uid!);
+      CustomerProfiles.checkIdentity(_uid);
       final row = await Supabase.instance.client.from('ocean_profile_preferences')
           .select('alias, gender, birth_date, promotions_opt_in, birthday_offers')
-          .eq('user_id', _uid!).maybeSingle().timeout(const Duration(seconds:20));
-      CustomerProfiles.checkIdentity(_uid!);
+          .eq('user_id', _uid).maybeSingle().timeout(const Duration(seconds:20));
+      CustomerProfiles.checkIdentity(_uid);
       if (!mounted) return;
       final gender = row?['gender'] as String?;
       _alias.text = row?['alias'] as String? ?? '';
@@ -69,15 +69,15 @@ class _PersonalPreferencesState extends ConsumerState<PersonalPreferencesScreen>
     setState(() { _busy = true; _error = null; });
     try {
       await ref.read(apiSessionProvider.future);
-      CustomerProfiles.checkIdentity(_uid!);
+      CustomerProfiles.checkIdentity(_uid);
       final gender = _gender == 'Otra identidad' ? _textOrNull(_customGender.text) ?? 'Otra identidad' : _gender;
       await Supabase.instance.client.from('ocean_profile_preferences').upsert({
-        'user_id': _uid!, 'alias': _textOrNull(_alias.text),
+        'user_id': _uid, 'alias': _textOrNull(_alias.text),
         'gender': gender, 'birth_date': _date,
         'promotions_opt_in': _promotions,
         'birthday_offers': _promotions && _birthday != null && _birthdayOffers,
       }, onConflict:'user_id').timeout(const Duration(seconds:20));
-      CustomerProfiles.checkIdentity(_uid!);
+      CustomerProfiles.checkIdentity(_uid);
       if (!mounted) return;
       Navigator.pop(context,true);
     } catch (_) {
