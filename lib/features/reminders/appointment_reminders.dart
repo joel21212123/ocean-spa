@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'push_device.dart';
 
 /// Por dispositivo; no sustituye la consulta actual de Mis citas.
 abstract final class AppointmentReminders {
@@ -51,6 +52,12 @@ class _AppointmentReminderButtonState extends State<AppointmentReminderButton> {
   bool _busy = false;
   Future<void> _schedule() async {
     if (_busy || FirebaseAuth.instance.currentUser?.uid != widget.uid) return;
+    if(await OceanPushDevice.localAppointmentAlerts()){
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content:Text('Ya tienes recordatorios remotos activados; no se creó otro recordatorio local.')));
+      return;
+    }
+    if(!mounted || FirebaseAuth.instance.currentUser?.uid != widget.uid)return;
     setState(() => _busy = true);
     bool scheduled = false;
     try {
@@ -96,3 +103,4 @@ class _AppointmentReminderButtonState extends State<AppointmentReminderButton> {
     );
   }
 }
+

@@ -1,12 +1,17 @@
+import 'dart:async';
+
 // Presenta el inicio después de preparar la sesión con la API.
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import '../../../../core/layout/ocean_web_layout.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 
 import '../../../admin/presentation/admin_services_screen.dart';
 import '../../../admin/operators/operator_panel.dart';
 import '../../../reminders/notification_center.dart';
+import '../../../reminders/push_device.dart';
+import '../../../reminders/push_settings_screen.dart';
 import '../../../appointments/presentation/appointments_screen.dart';
 import '../../../reminders/appointment_reminders.dart';
 import '../../../cart/cart_screen.dart';
@@ -38,6 +43,50 @@ class _SessionHomeScreenState extends ConsumerState<SessionHomeScreen> {
   bool _signingOut = false;
   String? _signOutError;
 
+  StreamSubscription<RemoteMessage>? _pushForeground;
+  StreamSubscription<RemoteMessage>? _pushOpened;
+
+  @override
+  void initState() {
+    super.initState();
+    if(!OceanPushDevice.supported)return;
+    final uid=FirebaseAuth.instance.currentUser?.uid;
+    bool same()=>mounted && uid!=null && FirebaseAuth.instance.currentUser?.uid==uid;
+    _pushForeground=FirebaseMessaging.onMessage.listen((_){
+      if(!same())return;
+      ref.invalidate(oceanNoticeProvider);
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content:Text('Tienes un aviso de Ocean. Consulta el centro de avisos.')));
+    });
+    void route(RemoteMessage message){
+      if(!same() || _signingOut)return;
+      ref.invalidate(oceanNoticeProvider);
+      if(message.data['route']=='appointments'){
+        _select(2);
+      } else if(message.data['route']=='notifications'){
+        Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>const NotificationCenterScreen()));
+      }
+    }
+    _pushOpened=FirebaseMessaging.onMessageOpenedApp.listen(route);
+    WidgetsBinding.instance.addPostFrameCallback((_)async{
+      if(!same())return;
+      try{
+        await ref.read(apiSessionProvider.future);
+        if(!same())return;
+        final initial=await FirebaseMessaging.instance.getInitialMessage();
+        if(initial!=null)route(initial);
+        if(same())await OceanPushDevice.restore();
+      }catch(_){}
+    });
+  }
+
+  @override
+  void dispose(){
+    _pushForeground?.cancel();
+    _pushOpened?.cancel();
+    super.dispose();
+  }
+
   // Cierra la cuenta antes de regresar al acceso.
   Future<void> _signOut() async {
     if (_signingOut) {
@@ -51,6 +100,7 @@ class _SessionHomeScreenState extends ConsumerState<SessionHomeScreen> {
 
     try {
       await AppointmentReminders.cancelAll();
+      await OceanPushDevice.beforeSignOut();
       await ref.read(authServiceProvider).signOut();
 
       if (!mounted) {
@@ -196,6 +246,7 @@ class _SessionHomeScreenState extends ConsumerState<SessionHomeScreen> {
             ),
           ],
           if (oceanNotificationCenter) const NotificationCenterEntry(),
+          const RemotePushEntry(),
 
           ListTile(
             contentPadding: EdgeInsets.zero,
@@ -392,4 +443,5 @@ class _SessionHomeScreenState extends ConsumerState<SessionHomeScreen> {
     );
   }
 }
+
 

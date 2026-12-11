@@ -2,7 +2,7 @@ name: Ocean - Web y Android responsive
 
 on:
   push:
-    branches: [main, web/mejora-responsive, review/ocean-carrito-notificaciones]
+    branches: [main, web/mejora-responsive, review/ocean-carrito-notificaciones, review/ocean-push-sdk-lock]
     paths-ignore:
       - '**.md'
       - 'docs/**'
@@ -39,7 +39,7 @@ jobs:
           flutter precache --web
           flutter pub get --enforce-lockfile
       - name: Analizar rama de revisión
-        if: github.ref == 'refs/heads/review/ocean-carrito-notificaciones'
+        if: github.ref == 'refs/heads/review/ocean-carrito-notificaciones' || github.ref == 'refs/heads/review/ocean-push-sdk-lock'
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
       - name: Pruebas responsive
         run: flutter test test/ocean_web_layout_test.dart test/ocean_booking_ui_test.dart test/ocean_web_entrance_test.dart test/cart_planner_test.dart test/appointment_filters_test.dart test/seasonal_campaigns_test.dart test/agenda_dashboard_test.dart test/group_payment_ui_policy_test.dart
@@ -59,7 +59,7 @@ jobs:
           retention-days: 90
 
       - name: Compilación web con mejoras de revisión
-        if: github.ref == 'refs/heads/review/ocean-carrito-notificaciones'
+        if: github.ref == 'refs/heads/review/ocean-carrito-notificaciones' || github.ref == 'refs/heads/review/ocean-push-sdk-lock'
         run: |
           flutter build web --release \
             --dart-define=OCEAN_GROUP_BOOKING=true \
@@ -69,11 +69,12 @@ jobs:
             --dart-define=OCEAN_CAMPAIGN_PUBLISH=true \
             --dart-define=OCEAN_OPERATOR_ROLES=true \
             --dart-define=OCEAN_ADMIN_DAILY_AGENDA=true \
+            --dart-define=OCEAN_REMOTE_PUSH=true \
             --dart-define=OCEAN_NOTIFICATION_CENTER=true \
             --dart-define=OCEAN_AVAILABILITY_WATCHES=true
           test -s build/web/main.dart.js
       - name: Guardar preview web (requiere migraciones Ocean)
-        if: github.ref == 'refs/heads/review/ocean-carrito-notificaciones'
+        if: github.ref == 'refs/heads/review/ocean-carrito-notificaciones' || github.ref == 'refs/heads/review/ocean-push-sdk-lock'
         uses: actions/upload-artifact@v7
         with:
           name: Ocean-Web-Review-Features-NO-PRODUCCION
@@ -140,7 +141,7 @@ jobs:
           retention-days: 90
 
       - name: Compilar APK de revisión con paneles operativos
-        if: github.ref == 'refs/heads/review/ocean-carrito-notificaciones'
+        if: github.ref == 'refs/heads/review/ocean-carrito-notificaciones' || github.ref == 'refs/heads/review/ocean-push-sdk-lock'
         shell: bash
         run: |
           sed -i 's/android:label="Ocean Demo"/android:label="Ocean Review"/' android/app/src/main/AndroidManifest.xml
@@ -153,6 +154,7 @@ jobs:
             --dart-define=OCEAN_CAMPAIGN_PUBLISH=true \
             --dart-define=OCEAN_OPERATOR_ROLES=true \
             --dart-define=OCEAN_ADMIN_DAILY_AGENDA=true \
+            --dart-define=OCEAN_REMOTE_PUSH=true \
             --dart-define=OCEAN_NOTIFICATION_CENTER=true \
             --dart-define=OCEAN_AVAILABILITY_WATCHES=true
           mkdir -p dist-review
@@ -163,11 +165,10 @@ jobs:
           unzip -tq dist-review/Ocean-Review.apk
           (cd dist-review && sha256sum Ocean-Review.apk > SHA256SUMS.txt)
       - name: Guardar APK de revisión (NO PRODUCCIÓN)
-        if: github.ref == 'refs/heads/review/ocean-carrito-notificaciones'
+        if: github.ref == 'refs/heads/review/ocean-carrito-notificaciones' || github.ref == 'refs/heads/review/ocean-push-sdk-lock'
         uses: actions/upload-artifact@v7
         with:
           name: Ocean-Android-Review-Features-NO-PRODUCCION
           path: dist-review/
           if-no-files-found: error
           retention-days: 30
-
