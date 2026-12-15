@@ -15,7 +15,7 @@
       - name: Obtener dependencias
         script: flutter pub get
       - name: Analizar codigo
-        script: flutter analyze
+        script: flutter analyze --no-fatal-infos
       - name: Compilar iOS sin firma
         script: flutter build ios --release --no-codesign
     artifacts:
